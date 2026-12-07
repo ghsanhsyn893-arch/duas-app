@@ -538,7 +538,7 @@
           d.removeChild(d.firstChild); if (d._url) { URL.revokeObjectURL(d._url); d._url = null; }
         }
       });
-    }, { root: SPLIT.body, rootMargin: "800px 0px" });
+    }, { root: SPLIT.body, rootMargin: "2500px 0px" });
     pgs.forEach(function (p) { SPLIT.io.observe(p); });
     setTimeout(function () { if (pgs[idx]) SPLIT.body.scrollTop = pgs[idx].offsetTop; }, 50);
     spSave();
@@ -2581,7 +2581,7 @@
           if (d._url) { URL.revokeObjectURL(d._url); d._url = null; }
         }
       });
-    }, { rootMargin: "1500px 0px" });
+    }, { rootMargin: "4000px 0px" });
     pages.forEach(function (p) { io.observe(p); });
 
     var saved = getPos(book.id);
