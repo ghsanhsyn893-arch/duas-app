@@ -1,5 +1,5 @@
 {
- "version": 117,
+ "version": 118,
  "items": {
   "dua_kumil": {
    "title": "دعاء كميل (ع)",
@@ -265126,7 +265126,8 @@
       }
      ]
     }
-   ]
+   ],
+   "packBase": "https://raw.githubusercontent.com/nnuuu4128-collab/duas-app2/main/"
   },
   {
    "id": "duroos_quraniya_mawt_barzakh",
@@ -266629,7 +266630,8 @@
       }
      ]
     }
-   ]
+   ],
+   "packBase": "https://raw.githubusercontent.com/nnuuu4128-collab/duas-app2/main/"
   },
   {
    "id": "arifan_bihaqqikum_mawadda_qurba",
@@ -268023,7 +268025,8 @@
       }
      ]
     }
-   ]
+   ],
+   "packBase": "https://raw.githubusercontent.com/nnuuu4128-collab/duas-app2/main/"
   },
   {
    "id": "tariq_iman_asma_aimma",
@@ -269670,7 +269673,8 @@
       }
      ]
     }
-   ]
+   ],
+   "packBase": "https://raw.githubusercontent.com/nnuuu4128-collab/duas-app2/main/"
   },
   {
    "id": "majalis_shahr_ramadan_hakim",
@@ -271786,7 +271790,8 @@
       }
      ]
     }
-   ]
+   ],
+   "packBase": "https://raw.githubusercontent.com/nnuuu4128-collab/duas-app2/main/"
   },
   {
    "id": "fiqh_atabat_muqaddasa",
@@ -274595,7 +274600,8 @@
       }
      ]
     }
-   ]
+   ],
+   "packBase": "https://raw.githubusercontent.com/nnuuu4128-collab/duas-app2/main/"
   }
  ],
  "occasions": [
