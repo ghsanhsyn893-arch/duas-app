@@ -33,3 +33,12 @@
 .ia-note{margin:10px 2px 0;color:var(--muted);font-size:12px;line-height:1.7}
 @media(min-width:650px){.ia-results{grid-template-columns:repeat(4,minmax(0,1fr))}.ia-cover{height:180px}}
 @media(max-width:420px){.ia-search{flex-direction:column}.ia-search button{width:100%}.ia-reader-head{gap:6px}.ia-frame-wrap{height:68vh;min-height:380px}}
+
+/* Five bottom tabs plus search button: keep the navigation usable on phones. */
+@media(max-width:420px){
+  #tabs{gap:6px;padding-left:8px;padding-right:8px}
+  .tpill{min-width:0;padding:5px}
+  .tab{min-width:0;padding:6px 4px;font-size:9px}
+  .tab svg{width:20px;height:20px}
+  .tsearch{width:46px;height:46px;flex:0 0 46px}
+}
