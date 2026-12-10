@@ -433,6 +433,7 @@
 
   function render() {
     var v = stack[stack.length - 1];
+    if (window.cleanupArchiveBooks) window.cleanupArchiveBooks();
     viewEl.textContent = "";
     destroySplit();
     if (io) { io.disconnect(); io = null; }
@@ -442,6 +443,7 @@
     else if (v.type === "item") renderItem(v);
     else if (v.type === "settings") renderSettings();
     else if (v.type === "lib") renderLib();
+    else if (v.type === "archive") window.renderArchiveBooks(viewEl, titleEl);
     else if (v.type === "favs") renderFavs();
     else if (v.type === "book") renderBook(v);
     else if (v.type === "vol") renderScan(v);
@@ -458,7 +460,8 @@
 
   var TABS = [
     ["home", "الرئيسية", '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
-    ["lib", "المكتبة", '<path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5.5l3.5-1 3 14.500-3.500 1z" transform="translate(-1 0)"/>'],
+    ["lib", "كتب التطبيق", '<path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5.5l3.5-1 3 14.500-3.500 1z" transform="translate(-1 0)"/>'],
+    ["archive", "المكتبة", '<path d="M3 5h18v3H3zM5 9v10h14V9M9 9v10M15 9v10"/>'],
     ["listen", "الاستماع", '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1.500"/><rect x="17" y="14" width="4" height="7" rx="1.500"/>'],
     ["favs", "المفضلة", '<path d="M12 3l2.700 5.600 6.100.9-4.400 4.300 1 6.100L12 17l-5.400 2.900 1-6.100L3.200 9.500l6.100-.9z"/>']
   ];
@@ -471,7 +474,7 @@
     render(); window.scrollTo(0, 0);
   }
   function updateTabs() {
-    var v = stack[stack.length - 1], show = ["home", "lib", "listen", "favs", "cal", "tasbih", "hifz", "mine", "lat"].indexOf(v.type) >= 0;
+    var v = stack[stack.length - 1], show = ["home", "lib", "archive", "listen", "favs", "cal", "tasbih", "hifz", "mine", "lat"].indexOf(v.type) >= 0;
     if (!tabsEl) {
       tabsEl = el("nav"); tabsEl.id = "tabs";
       var pill = el("div", "tpill");
@@ -1900,7 +1903,7 @@
   }
 
   function renderLib() {
-    titleEl.textContent = "📚 المكتبة";
+    titleEl.textContent = "📚 كتب التطبيق";
     var rb = el("button", "chip", "🔄 تحديث المحتوى (نسخة " + VERSION + ")");
     rb.style.margin = "8px 12px";
     rb.onclick = function () { checkUpdate(true); };
