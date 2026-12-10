@@ -7,6 +7,7 @@
   var rows = 20;
   var lastQuery = '("shia" OR "أهل البيت" OR "الشيعة")';
   var busy = false;
+  var previousTitle = "أدعية وزيارات";
 
   function el(tag, attrs, text) {
     var node = document.createElement(tag);
@@ -179,6 +180,7 @@
     close.addEventListener("click", function () {
       panel.hidden = true;
       document.getElementById("iaBookFrame").src = "about:blank";
+      document.getElementById("title").textContent = previousTitle;
     });
     top.appendChild(heading);
     top.appendChild(close);
@@ -259,6 +261,7 @@
     button.addEventListener("click", function () {
       var panel = document.getElementById("iaPanel");
       if (!panel) return;
+      previousTitle = document.getElementById("title").textContent;
       panel.hidden = false;
       document.getElementById("title").textContent = "مكتبة الكتب المصورة";
       if (!panel.dataset.loaded) {
