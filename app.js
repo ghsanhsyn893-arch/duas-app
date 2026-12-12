@@ -455,6 +455,7 @@
     else if (v.type === "elib") renderElib(v);
     else if (v.type === "elibBook") renderElibBook(v);
     else if (v.type === "elibDl") renderElDl();
+    else if (v.type === "elibPdf") renderElibPdf(v);
     updateTabs();
     applyAwake();
   }
@@ -1993,8 +1994,8 @@
     function viaFetch() { return fetch(url).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.text(); }); }
     if (P.CapacitorHttp) {
       return P.CapacitorHttp.get({ url: url, responseType: "text", connectTimeout: 20000, readTimeout: 30000 }).then(function (r) {
-        if (r.status !== 200 || typeof r.data !== "string") throw new Error("http " + r.status);
-        return r.data;
+        if (r.status !== 200) throw new Error("http " + r.status);
+        return typeof r.data === "string" ? r.data : JSON.stringify(r.data);
       }).catch(viaFetch);
     }
     return viaFetch();
@@ -2056,8 +2057,8 @@
 
   function elDownload(b, done) {
     var url = elDlUrl(b), P = elCap();
-    if (!url) { window.open(b.link || (EL_BASE + "/b/" + b.id + "/"), "_blank"); return done(false); }
-    if (!P.CapacitorHttp || !P.Filesystem) { window.open(url, "_blank"); return done(false); }
+    if (!url) { toast("رابط التنزيل غير متوفر"); return done(false); }
+    if (!P.CapacitorHttp || !P.Filesystem) { toast("التنزيل غير متاح على هذا الجهاز"); return done(false); }
     toast("جارٍ التنزيل… قد يستغرق دقائق");
     P.CapacitorHttp.get({ url: url, responseType: "blob", connectTimeout: 30000, readTimeout: 300000 }).then(function (r) {
       if (r.status !== 200 || typeof r.data !== "string") throw new Error("http " + r.status);
@@ -2069,17 +2070,10 @@
         elSetDls(d); toast("تم التنزيل ✓"); done(true);
       });
     }).catch(function () {
-      toast("تعذّر التنزيل المباشر — سيُفتح الرابط بالمتصفح");
-      window.open(url, "_blank"); done(false);
+      toast("تعذّر تنزيل هذا الكتاب، حاول لاحقاً"); done(false);
     });
   }
-  function elOpen(id) {
-    var P = elCap();
-    if (!P.Filesystem || !P.Share) return toast("غير متاح على هذا الجهاز");
-    P.Filesystem.getUri({ path: "elib/" + id + ".pdf", directory: "DATA" }).then(function (r) {
-      return P.Share.share({ title: (elDls()[id] || {}).t || "كتاب", files: [r.uri], dialogTitle: "فتح الكتاب بتطبيق PDF" });
-    }).catch(function () { toast("تعذّر فتح الملف"); });
-  }
+  function elOpen(id) { go({ type: "elibPdf", id: id }); }
   function elRemove(id, done) {
     var P = elCap();
     function fin() { var d = elDls(); delete d[id]; elSetDls(d); toast("تم الحذف"); done && done(); }
@@ -2098,51 +2092,136 @@
     im.src = src; return im;
   }
 
+  function elDecode(h) { try { return (new DOMParser().parseFromString(h || "", "text/html").documentElement.textContent || "").replace(/\s+/g, " ").trim(); } catch (e) { return h || ""; } }
+  function elSearch(q, n) {
+    var url = EL_BASE + "/wp-json/wp/v2/book?search=" + encodeURIComponent(q) + "&per_page=20&page=" + n + "&_fields=id,link,title";
+    return elGetText(url).then(function (t) {
+      var arr = JSON.parse(t), out = [];
+      if (!Array.isArray(arr)) throw new Error("bad");
+      arr.forEach(function (x) {
+        var m = x && /\/b\/(\d+)/.exec(x.link || "");
+        if (!m || !x.title) return;
+        var tt = elDecode(x.title.rendered);
+        if (tt) out.push({ id: m[1], t: tt, c: EL_BASE + "/uploads/pictures/.thumb/b" + m[1] + ".jpg", au: "", dl: String(x.id), pg: 0 });
+      });
+      return { books: out, more: arr.length >= 20 };
+    });
+  }
+
   function renderElib(v) {
     titleEl.textContent = "المكتبة الإلكترونية";
     viewEl.innerHTML = "";
     viewEl.appendChild(elHero());
+    var sb = el("div", "elsearch"), inp = el("input"), sbtn = el("button", "elsbtn", "بحث");
+    inp.type = "search"; inp.placeholder = "ابحث عن كتاب…"; inp.value = v.q || ""; inp.setAttribute("enterkeyhint", "search");
+    sb.appendChild(inp); sb.appendChild(sbtn); viewEl.appendChild(sb);
     var bar = el("div", "elbar"), dls = elDls(), nd = Object.keys(dls).length;
     var b1 = el("button", "chip elchip", "📥 تنزيلاتي (" + nd + ")"); b1.onclick = function () { go({ type: "elibDl" }); };
-    var b2 = el("button", "chip", "🔄 تحديث"); b2.onclick = function () { v.books = null; v.page = 0; render(); };
-    bar.appendChild(b1); bar.appendChild(b2); viewEl.appendChild(bar);
-    var grid = el("div", "elgrid"), more = el("div", "elmore"), msg = el("div", "empty", "");
+    bar.appendChild(b1); viewEl.appendChild(bar);
+    var grid = el("div", "ellist"), more = el("div", "elmore"), msg = el("div", "empty", "");
     viewEl.appendChild(grid); viewEl.appendChild(msg); viewEl.appendChild(more);
-    function card(b) {
-      var c = el("button", "elcard");
-      var w = el("div", "elcw"); w.appendChild(elCover(b.c));
-      if (dls[b.id]) w.appendChild(el("span", "elbadge", "✓ منزّل"));
-      c.appendChild(w);
-      c.appendChild(el("div", "elct", b.t));
-      if (b.au) c.appendChild(el("div", "elca", b.au));
+    function row(b) {
+      var c = el("button", "elrow2"), w = el("div", "elcw2"); w.appendChild(elCover(b.c));
+      var k = el("div", "elk");
+      k.appendChild(el("div", "elct", b.t));
+      if (b.au) k.appendChild(el("div", "elca", b.au));
+      if (dls[b.id]) k.appendChild(el("span", "elbadge2", "✓ منزّل"));
+      c.appendChild(w); c.appendChild(k); c.appendChild(el("span", "elch", "‹"));
       c.onclick = function () { go({ type: "elibBook", book: b }); };
       return c;
     }
     function paint() {
-      grid.innerHTML = ""; (v.books || []).forEach(function (b) { grid.appendChild(card(b)); });
+      grid.innerHTML = ""; (v.books || []).forEach(function (b) { grid.appendChild(row(b)); });
       more.innerHTML = "";
-      if (v.books && v.books.length && !v.end) {
-        var mb = el("button", "chip elchip", "عرض المزيد"); mb.onclick = load; more.appendChild(mb);
-      }
+      if (v.books && v.books.length && !v.end) { var mb = el("button", "chip elchip", "عرض المزيد"); mb.onclick = load; more.appendChild(mb); }
+    }
+    function fail() {
+      v.busy = false;
+      if (v.books && v.books.length) { v.end = true; msg.textContent = ""; return paint(); }
+      msg.textContent = v.q ? "لا توجد نتائج، أو تعذّر الاتصال بالموقع." : "تعذّر قراءة بيانات الموقع (تأكد من الإنترنت).";
+      var rt = el("button", "chip elchip", "إعادة المحاولة"); rt.onclick = load; more.appendChild(rt);
     }
     function load() {
       if (v.busy) return; v.busy = true; msg.textContent = "جارٍ التحميل…"; more.innerHTML = "";
-      var n = (v.page || 0) + 1, url = v.nextUrl || elPageUrl(n);
-      elGetText(url).then(function (html) {
-        var r = elParseList(html), seen = {};
-        (v.books || []).forEach(function (b) { seen[b.id] = 1; });
+      var n = (v.page || 0) + 1, seen = {};
+      (v.books || []).forEach(function (b) { seen[b.id] = 1; });
+      var p = v.q ? elSearch(v.q, n) : elGetText(v.nextUrl || elPageUrl(n)).then(function (html) { var r = elParseList(html); v.nextUrl = r.next || ""; return { books: r.books, more: true }; });
+      p.then(function (r) {
         var fresh = r.books.filter(function (b) { return !seen[b.id]; });
-        if (!fresh.length) { v.end = true; if (!(v.books || []).length) throw new Error("parse"); }
-        v.books = (v.books || []).concat(fresh); v.page = n; v.nextUrl = r.next || "";
-        msg.textContent = ""; v.busy = false; paint();
-      }).catch(function () {
-        v.busy = false;
-        msg.textContent = (v.books && v.books.length) ? "" : "تعذّر قراءة بيانات الموقع (تأكد من الإنترنت، أو أن الموقع غيّر تصميمه).";
-        if (!(v.books && v.books.length)) { var rt = el("button", "chip elchip", "إعادة المحاولة"); rt.onclick = load; more.appendChild(rt); }
-        else paint();
-      });
+        if (!fresh.length) { v.end = true; if (!(v.books || []).length) return fail(); }
+        if (!r.more) v.end = true;
+        v.books = (v.books || []).concat(fresh); v.page = n; msg.textContent = ""; v.busy = false; paint();
+      }).catch(fail);
     }
+    function doSearch() {
+      v.q = inp.value.trim(); v.books = null; v.page = 0; v.end = false; v.nextUrl = ""; v.busy = false;
+      grid.innerHTML = ""; load();
+    }
+    sbtn.onclick = doSearch;
+    inp.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); inp.blur(); doSearch(); } };
     if (v.books && v.books.length) paint(); else load();
+  }
+
+  function elPdfLib() {
+    if (window.__elPdf) return window.__elPdf;
+    window.__elPdf = import("./pdfjs/pdf.min.mjs").then(function (m) {
+      m.GlobalWorkerOptions.workerSrc = new URL("./pdfjs/pdf.worker.min.mjs", document.baseURI).href;
+      return m;
+    });
+    window.__elPdf.catch(function () { window.__elPdf = null; });
+    return window.__elPdf;
+  }
+  function elPdfData(id) {
+    var P = elCap();
+    return P.Filesystem.readFile({ path: "elib/" + id + ".pdf", directory: "DATA" }).then(function (r) {
+      var bin = atob(r.data), u = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      return u;
+    });
+  }
+  function renderElibPdf(v) {
+    var d = elDls()[v.id] || {};
+    titleEl.textContent = d.t || "كتاب";
+    viewEl.innerHTML = "";
+    var box = el("div", "elpdf"), info = el("div", "elpg", "");
+    viewEl.appendChild(box); viewEl.appendChild(info);
+    box.appendChild(el("div", "empty", "جارٍ فتح الكتاب…"));
+    var P = elCap();
+    if (!P.Filesystem) { box.textContent = "غير متاح على هذا الجهاز"; return; }
+    Promise.all([elPdfLib(), elPdfData(v.id)]).then(function (a) {
+      return a[0].getDocument({ data: a[1] }).promise;
+    }).then(function (pdf) {
+      box.innerHTML = "";
+      var N = pdf.numPages, holders = [], ratio = 1.4, dpr = Math.min(window.devicePixelRatio || 1, 2);
+      function width() { return Math.max(260, box.clientWidth || window.innerWidth - 24); }
+      function draw(h) {
+        if (h.busy || h.done) return; h.busy = true;
+        pdf.getPage(h.n).then(function (pg) {
+          var vp0 = pg.getViewport({ scale: 1 }), sc = width() / vp0.width, vp = pg.getViewport({ scale: sc * dpr });
+          var cv = h.cv; cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+          cv.style.width = "100%"; cv.style.height = "auto";
+          h.el.style.aspectRatio = vp0.width + "/" + vp0.height;
+          return pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise.then(function () { h.done = true; h.busy = false; });
+        }).catch(function () { h.busy = false; });
+      }
+      function drop(h) { if (h.done) { h.cv.width = 1; h.cv.height = 1; h.done = false; } }
+      var obs = ("IntersectionObserver" in window) ? new IntersectionObserver(function (es) {
+        es.forEach(function (e) { var h = e.target.__h; if (e.isIntersecting) draw(h); else drop(h); });
+      }, { rootMargin: "1800px 0px" }) : null;
+      for (var i = 1; i <= N; i++) {
+        var hd = el("div", "elpage"), cv = document.createElement("canvas");
+        hd.style.aspectRatio = "1/" + ratio; hd.appendChild(cv);
+        var h = { n: i, el: hd, cv: cv, busy: false, done: false }; hd.__h = h; holders.push(h);
+        box.appendChild(hd); if (obs) obs.observe(hd); else draw(h);
+      }
+      function upd() {
+        var mid = window.innerHeight / 2, cur = 1;
+        for (var j = 0; j < holders.length; j++) { var r = holders[j].el.getBoundingClientRect(); if (r.top <= mid) cur = j + 1; else break; }
+        info.textContent = "ص " + cur + " / " + N;
+      }
+      window.addEventListener("scroll", upd, { passive: true }); upd();
+      v.cleanup = function () { window.removeEventListener("scroll", upd); };
+    }).catch(function () { box.innerHTML = ""; box.appendChild(el("div", "empty", "تعذّر فتح الكتاب. جرّب حذفه وتنزيله مرة ثانية.")); });
   }
 
   function renderElibBook(v) {
@@ -2167,8 +2246,6 @@
         g.onclick = function () { g.disabled = true; g.textContent = "جارٍ التنزيل…"; elDownload(b, function () { paintAct(); }); };
         act.appendChild(g);
       }
-      var w = el("button", "chip", "🔗 فتح بالموقع"); w.onclick = function () { window.open(EL_BASE + "/b/" + b.id + "/", "_blank"); };
-      act.appendChild(w);
     }
     paintAct(); wrap.appendChild(act); viewEl.appendChild(wrap);
   }

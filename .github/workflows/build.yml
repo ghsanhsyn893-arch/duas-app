@@ -28,6 +28,7 @@ jobs:
         run: |
           mkdir -p www assets
           cp index.html style.css app.js data.js www/
+          cp -r pdfjs www/
           cp icon-only.png assets/ || true
 
       - name: Install dependencies
