@@ -2251,6 +2251,7 @@
     var key = elPartKey(b, part.i), it = elQFind(key);
     if (it) return it;
     it = { key: key, b: b, part: part, state: "wait", got: 0, total: 0, cbs: [] };
+    try { var ln = LN(); if (ln) ln.checkPermissions().then(function (p) { if (p.display !== "granted") ln.requestPermissions(); }); } catch (e) {}
     elQ.push(it); elQPump(); return it;
   }
   function elQCount() { return elQ.filter(function (x) { return x.state === "wait" || x.state === "run"; }).length; }
@@ -2266,16 +2267,20 @@
       elQPump();
     }, function (g, t) { it.got = g; it.total = t; elQEmit(it); });
   }
-  // شريط تقدم بنفس شكل شريط الكتب
+  // بطاقة تقدم: غلاف + عنوان + "جاري التحميل %" + شريط
   function elBindProg(box, it, onEnd) {
-    var bar = el("span", "dlbar"), fill = el("i"), tx = el("div", "elptx", "في الانتظار…");
-    bar.appendChild(fill); box.appendChild(bar); box.appendChild(tx);
+    var card = el("div", "elpc"), cw = el("div", "elpcw"); cw.appendChild(elCover(it.b.c));
+    var k = el("div", "elpck"), nm = it.b.t + (it.part.label ? " — " + it.part.label : "");
+    var st = el("div", "elpcs", "في الانتظار…"), bar = el("span", "dlbar elpbig"), fill = el("i"), sub = el("div", "elpcn", "");
+    bar.appendChild(fill);
+    k.appendChild(el("div", "elpct", nm)); k.appendChild(st); k.appendChild(bar); k.appendChild(sub);
+    card.appendChild(cw); card.appendChild(k); box.appendChild(card);
     function upd(x) {
       if (!document.body.contains(bar)) return false;
       if (x.state === "done" || x.state === "err") { onEnd && onEnd(x); return false; }
-      if (x.state === "wait") { tx.textContent = "⏳ في قائمة الانتظار…"; fill.className = ""; fill.style.width = "0%"; return; }
-      if (x.total > 0 && x.got >= 0) { fill.className = ""; var pc = Math.min(100, Math.round(x.got * 100 / x.total)); fill.style.width = pc + "%"; tx.textContent = pc + "٪ — " + elFmt(x.got) + " من " + elFmt(x.total); }
-      else { fill.className = "ind"; tx.textContent = x.got > 0 ? "جارٍ التنزيل… " + elFmt(x.got) : "جارٍ التنزيل… يرجى الانتظار"; }
+      if (x.state === "wait") { st.textContent = "⏳ في قائمة الانتظار"; fill.className = ""; fill.style.width = "0%"; sub.textContent = ""; return; }
+      if (x.total > 0 && x.got >= 0) { fill.className = ""; var pc = Math.min(100, Math.round(x.got * 100 / x.total)); fill.style.width = pc + "%"; st.textContent = "جاري التحميل " + pc + "%"; sub.textContent = elFmt(x.got) + " من " + elFmt(x.total); }
+      else { fill.className = "ind"; st.textContent = "جاري التحميل…"; sub.textContent = x.got > 0 ? elFmt(x.got) : "يرجى الانتظار"; }
     }
     it.cbs.push(upd); upd(it);
   }
@@ -2413,6 +2418,7 @@
     bar.appendChild(b1); bar.appendChild(b2); bar.appendChild(b3);
     if (elQCount()) { var b4 = el("button", "chip elchip", "⏳ قائمة التنزيل (" + elQCount() + ")"); b4.onclick = function () { go({ type: "elibQ" }); }; bar.appendChild(b4); }
     viewEl.appendChild(bar);
+    elQ.forEach(function (qi) { if (qi.state === "wait" || qi.state === "run") { var qb = el("div", "elpb"); qb.style.flexDirection = "column"; elBindProg(qb, qi, function () { render(); }); viewEl.appendChild(qb); } });
     var hs = elHist();
     if (hs.length && !v.q) {
       var hb = el("div", "elbar");
