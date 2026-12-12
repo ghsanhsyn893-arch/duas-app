@@ -2189,7 +2189,8 @@
     var P = elCap();
     if (!P.Filesystem) { box.textContent = "غير متاح على هذا الجهاز"; return; }
     Promise.all([elPdfLib(), elPdfData(v.id)]).then(function (a) {
-      return a[0].getDocument({ data: a[1] }).promise;
+      var u = function (d) { return new URL("./pdfjs/" + d + "/", document.baseURI).href; };
+      return a[0].getDocument({ data: a[1], wasmUrl: u("wasm"), standardFontDataUrl: u("standard_fonts"), iccUrl: u("iccs"), cMapUrl: u("cmaps"), cMapPacked: true, isOffscreenCanvasSupported: false, isImageDecoderSupported: false, useWorkerFetch: false }).promise;
     }).then(function (pdf) {
       box.innerHTML = "";
       var N = pdf.numPages, holders = [], ratio = 1.4, dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -2202,7 +2203,7 @@
           cv.style.width = "100%"; cv.style.height = "auto";
           h.el.style.aspectRatio = vp0.width + "/" + vp0.height;
           return pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise.then(function () { h.done = true; h.busy = false; });
-        }).catch(function () { h.busy = false; });
+        }).catch(function (e) { h.busy = false; h.err = (h.err || 0) + 1; if (h.err === 1) { h.el.setAttribute("data-err", String(e && e.message || e).slice(0, 120)); setTimeout(function () { draw(h); }, 800); } else { h.el.textContent = "تعذّر عرض الصفحة " + h.n + ": " + String(e && e.message || e).slice(0, 100); h.el.style.aspectRatio = "auto"; h.el.style.padding = "20px"; h.el.style.color = "#900"; h.done = true; } });
       }
       function drop(h) { if (h.done) { h.cv.width = 1; h.cv.height = 1; h.done = false; } }
       var obs = ("IntersectionObserver" in window) ? new IntersectionObserver(function (es) {
