@@ -2064,18 +2064,17 @@
   function elHas(list, txt) { var n = elNorm(txt); for (var i = 0; i < list.length; i++) { if (n.indexOf(elNorm(list[i])) >= 0) return true; } return false; }
   // 'sunni' | 'shia' | 'unk'
   function elClassify(b) {
-    var t = (b.t || "") + " " + (b.au || "") + " " + (b._cat || "");
-    var sh = elHas(EL_SHIA, t), su = elHas(EL_SUNNI, t);
-    if (su && !sh) return "sunni";
-    if (sh && !su) return "shia";
-    if (su && sh) return "unk";
-    return "unk";
+    // المصدر (مكتبة فكر) شيعي فقط؛ نحجب فقط إذا كان المؤلف معروفاً بأنه سنّي
+    if (b.au && elHas(EL_SUNNI, b.au) && !elHas(EL_SHIA, b.au)) return "sunni";
+    var t = (b.t || "") + " " + (b.au || "");
+    if (elHas(EL_SUNNI, t) && !elHas(EL_SHIA, t)) return "check";
+    return "shia";
   }
   function elMazhab(b) {
     var c = elClassify(b);
-    if (c === "shia") return el("span", "elmz shia", "🟢 كتاب شيعي");
     if (c === "sunni") return el("span", "elmz sunni", "🔴 كتاب سنّي");
-    return el("span", "elmz unk", "🟡 لم يُحدَّد مذهبه — تحقّق");
+    if (c === "check") return el("span", "elmz unk", "🟡 تحقّق من مذهب الكتاب");
+    return el("span", "elmz shia", "🟢 كتاب شيعي — مكتبة فكر");
   }
 
   // يجلب صفحة الكتاب ويستخرج الأجزاء (روابط التنزيل)
