@@ -2052,25 +2052,65 @@
     return { books: out, next: nx ? elAbs(nx.getAttribute("href")) : "" };
   }
   function elPageUrl(n) { return EL_BASE + "/books/" + (n > 1 ? "?pg=" + n : ""); }
-  function elDlUrl(b) { return /^\d+$/.test(b.dl || "") ? EL_BASE + "/?fk_dl=" + b.dl + "&i=0" : ""; }
+  function elDlUrl(dl, i) { return /^\d+$/.test(dl || "") ? EL_BASE + "/?fk_dl=" + dl + "&i=" + (i || 0) : ""; }
   function elFmt(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.round(n / 1024) + " KB"; }
+  var EL_ORD = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر"];
+  function elPartLabel(i) { return "الجزء " + (EL_ORD[i] || (i + 1)); }
+  function elPartKey(b, i) { return i ? b.id + "_" + i : b.id; }
 
-  function elDownload(b, done) {
-    var url = elDlUrl(b), P = elCap();
+  // يجلب صفحة الكتاب ويستخرج الأجزاء (روابط التنزيل)
+  function elParts(b) {
+    return elGetText(EL_BASE + "/b/" + b.id + "/").then(function (html) {
+      var doc = new DOMParser().parseFromString(html, "text/html"), seen = {}, out = [];
+      var as = doc.querySelectorAll('a[href*="fk_dl="]');
+      for (var k = 0; k < as.length; k++) {
+        var m = /fk_dl=(\d+)(?:&(?:amp;)?i=(\d+))?/.exec(as[k].getAttribute("href") || "");
+        if (!m) continue;
+        var i = m[2] ? parseInt(m[2], 10) : 0, key = m[1] + "_" + i;
+        if (seen[key]) continue; seen[key] = 1;
+        var lb = (as[k].textContent || "").replace(/\s+/g, " ").trim();
+        if (!lb || lb.length > 60 || /^(تنزيل|تحميل|download|حمل)/i.test(lb)) {
+          var p = as[k].closest("li,tr,div"), t = p ? (p.textContent || "").replace(/\s+/g, " ").trim() : "";
+          lb = (t && t.length <= 60 && !/^(تنزيل|تحميل)/.test(t)) ? t : "";
+        }
+        out.push({ dl: m[1], i: i, label: lb });
+      }
+      out.sort(function (x, y) { return x.i - y.i; });
+      if (out.length > 1) out.forEach(function (x) { if (!x.label) x.label = elPartLabel(x.i); });
+      else if (out.length === 1) out[0].label = "";
+      return out;
+    }).catch(function () { return []; });
+  }
+
+  function elFetchPdf(P, url, ref, tries) {
+    return P.CapacitorHttp.get({ url: url, responseType: "blob", headers: { Referer: ref }, connectTimeout: 30000, readTimeout: 300000 }).then(function (r) {
+      if (r.status !== 200 || typeof r.data !== "string") throw new Error("http " + r.status);
+      var head = ""; try { head = atob(r.data.slice(0, 8)); } catch (e) {}
+      if (head.indexOf("%PDF") === 0) return r.data;
+      if (tries > 0 && r.data.length < 400000) {
+        var txt = ""; try { txt = decodeURIComponent(escape(atob(r.data))); } catch (e) { try { txt = atob(r.data); } catch (e2) {} }
+        var m = /href=["']([^"']+(?:\.pdf|fk_dl=[^"']+)[^"']*)["']/i.exec(txt);
+        if (m) { var u = m[1].replace(/&amp;/g, "&"); if (u.charAt(0) === "/") u = EL_BASE + u; if (/^https:/.test(u)) return elFetchPdf(P, u, ref, tries - 1); }
+      }
+      throw new Error("notpdf");
+    });
+  }
+
+  function elDownload(b, part, done) {
+    var url = elDlUrl(part.dl, part.i), P = elCap();
     if (!url) { toast("رابط التنزيل غير متوفر"); return done(false); }
     if (!P.CapacitorHttp || !P.Filesystem) { toast("التنزيل غير متاح على هذا الجهاز"); return done(false); }
     toast("جارٍ التنزيل… قد يستغرق دقائق");
-    P.CapacitorHttp.get({ url: url, responseType: "blob", connectTimeout: 30000, readTimeout: 300000 }).then(function (r) {
-      if (r.status !== 200 || typeof r.data !== "string") throw new Error("http " + r.status);
-      var head = ""; try { head = atob(r.data.slice(0, 8)); } catch (e) {}
-      if (head.indexOf("%PDF") !== 0) throw new Error("notpdf");
-      return P.Filesystem.writeFile({ path: "elib/" + b.id + ".pdf", data: r.data, directory: "DATA", recursive: true }).then(function () {
+    var key = elPartKey(b, part.i);
+    elFetchPdf(P, url, EL_BASE + "/b/" + b.id + "/", 1).then(function (data) {
+      return P.Filesystem.writeFile({ path: "elib/" + key + ".pdf", data: data, directory: "DATA", recursive: true }).then(function () {
         var d = elDls();
-        d[b.id] = { id: b.id, t: b.t, au: b.au, c: b.c, pg: b.pg, sz: Math.round(r.data.length * 0.75), ts: Date.now() };
+        d[key] = { id: key, base: b.id, t: b.t + (part.label ? " — " + part.label : ""), au: b.au, c: b.c, pg: b.pg, sz: Math.round(data.length * 0.75), ts: Date.now() };
         elSetDls(d); toast("تم التنزيل ✓"); done(true);
       });
-    }).catch(function () {
-      toast("تعذّر تنزيل هذا الكتاب، حاول لاحقاً"); done(false);
+    }).catch(function (e) {
+      var m = String(e && e.message || e);
+      toast(m.indexOf("notpdf") >= 0 ? "الموقع لم يعطِ ملف PDF لهذا الكتاب" : "تعذّر التنزيل (" + m.slice(0, 40) + ")"); done(false);
     });
   }
   function elOpen(id) { go({ type: "elibPdf", id: id }); }
@@ -2134,10 +2174,22 @@
     });
   }
 
+  function elWarn() {
+    var ov = el("div", "elwarn"), bx = el("div", "elwbox");
+    bx.appendChild(el("div", "elwt", "⚠️ تنبيه وإخلاء مسؤولية"));
+    bx.appendChild(el("div", "elwp", "الكتب المعروضة في هذا القسم تُجلب تلقائياً من موقع خارجي (شبكة الفكر – مكتبة فكر)، وليست من محتوى التطبيق ولا من اختيار مطوّره."));
+    bx.appendChild(el("div", "elwp", "قد يوجد بينها كتب ضعيفة أو فيها أخطاء أو روايات غير صحيحة أو آراء لا يتبناها المطوّر، والمطوّر غير مسؤول عن محتواها أو صحتها."));
+    bx.appendChild(el("div", "elwp", "يرجى الرجوع إلى العلماء والمصادر المعتمدة والتحقق قبل الاعتماد على أي معلومة."));
+    var ok = el("button", "elbtn", "فهمت وأوافق"); ok.onclick = function () { ov.remove(); };
+    bx.appendChild(ok); ov.appendChild(bx); document.body.appendChild(ov);
+  }
   function renderElib(v) {
     titleEl.textContent = "المكتبة الإلكترونية";
     viewEl.innerHTML = "";
     viewEl.appendChild(elHero());
+    var note = el("div", "elnote", "⚠️ تنبيه: كتب هذا القسم من موقع خارجي (شبكة الفكر) وليست من اختيار المطوّر، وقد يكون بعضها ضعيفاً أو غير صحيح. المطوّر غير مسؤول عن محتواها — راجع العلماء والمصادر المعتمدة.");
+    viewEl.appendChild(note);
+    if (!v.warned) { v.warned = true; elWarn(); }
     var sb = el("div", "elsearch"), inp = el("input"), sbtn = el("button", "elsbtn", "بحث");
     inp.type = "search"; inp.placeholder = "ابحث عن كتاب…"; inp.value = v.q || ""; inp.setAttribute("enterkeyhint", "search");
     sb.appendChild(inp); sb.appendChild(sbtn); viewEl.appendChild(sb);
@@ -2261,20 +2313,34 @@
     if (b.au) wrap.appendChild(el("div", "elda", "✍️ " + b.au));
     if (b.pg) wrap.appendChild(el("div", "elda", "📄 " + b.pg + " صفحة"));
     wrap.appendChild(el("div", "elsrc", "المصدر: شبكة الفكر — مكتبة شيعية"));
-    var act = el("div", "elact");
-    function paintAct() {
-      act.innerHTML = ""; var d = elDls()[b.id];
+    var act = el("div", "elact"); wrap.appendChild(act);
+    var parts = null;
+    function btnRow(part) {
+      var key = elPartKey(b, part.i), d = elDls()[key], row = el("div", "elpart");
+      if (part.label) row.appendChild(el("div", "elpl", part.label));
+      var bx = el("div", "elpb");
       if (d) {
-        var o = el("button", "elbtn", "📖 فتح"); o.onclick = function () { elOpen(b.id); };
-        var x = el("button", "elbtn danger", "🗑 حذف من الجهاز"); x.onclick = function () { if (confirm("حذف هذا الكتاب من جهازك؟")) elRemove(b.id, paintAct); };
-        act.appendChild(o); act.appendChild(x);
+        var o = el("button", "elbtn", "📖 فتح"); o.onclick = function () { elOpen(key); };
+        var x = el("button", "elbtn danger", "🗑 حذف"); x.onclick = function () { if (confirm("حذف هذا الملف من جهازك؟")) elRemove(key, paintAct); };
+        bx.appendChild(o); bx.appendChild(x);
       } else {
-        var g = el("button", "elbtn", "⬇ تنزيل الكتاب");
-        g.onclick = function () { g.disabled = true; g.textContent = "جارٍ التنزيل…"; elDownload(b, function () { paintAct(); }); };
-        act.appendChild(g);
+        var g = el("button", "elbtn", "⬇ تنزيل" + (part.label ? "" : " الكتاب"));
+        g.onclick = function () { g.disabled = true; g.textContent = "جارٍ التنزيل…"; elDownload(b, part, function () { paintAct(); }); };
+        bx.appendChild(g);
       }
+      row.appendChild(bx); return row;
     }
-    paintAct(); wrap.appendChild(act); viewEl.appendChild(wrap);
+    function paintAct() {
+      act.innerHTML = "";
+      if (!parts) { act.appendChild(el("div", "elda", "جارٍ تحميل الأجزاء…")); return; }
+      parts.forEach(function (p) { act.appendChild(btnRow(p)); });
+    }
+    paintAct(); viewEl.appendChild(wrap);
+    elParts(b).then(function (ps) {
+      if (!ps.length) { var u = /^\d+$/.test(b.dl || "") ? [{ dl: b.dl, i: 0, label: "" }] : []; ps = u; }
+      parts = ps; paintAct();
+      if (!ps.length) act.appendChild(el("div", "elda", "تعذّر جلب روابط التنزيل لهذا الكتاب."));
+    });
   }
 
   function renderElDl() {
