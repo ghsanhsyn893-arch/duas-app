@@ -452,6 +452,9 @@
     else if (v.type === "cal") renderCal();
     else if (v.type === "mine") renderMine();
     else if (v.type === "mineEdit") renderMineEdit(v);
+    else if (v.type === "elib") renderElib(v);
+    else if (v.type === "elibBook") renderElibBook(v);
+    else if (v.type === "elibDl") renderElDl();
     updateTabs();
     applyAwake();
   }
@@ -459,6 +462,7 @@
   var TABS = [
     ["home", "الرئيسية", '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
     ["lib", "المكتبة", '<path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5.5l3.5-1 3 14.500-3.500 1z" transform="translate(-1 0)"/>'],
+    ["elib", "الإلكترونية", '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.200 3 14.800 0 18M12 3c-3 3.200-3 14.800 0 18"/>'],
     ["listen", "الاستماع", '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1.500"/><rect x="17" y="14" width="4" height="7" rx="1.500"/>'],
     ["favs", "المفضلة", '<path d="M12 3l2.700 5.600 6.100.9-4.400 4.300 1 6.100L12 17l-5.400 2.900 1-6.100L3.200 9.500l6.100-.9z"/>']
   ];
@@ -471,7 +475,7 @@
     render(); window.scrollTo(0, 0);
   }
   function updateTabs() {
-    var v = stack[stack.length - 1], show = ["home", "lib", "listen", "favs", "cal", "tasbih", "hifz", "mine", "lat"].indexOf(v.type) >= 0;
+    var v = stack[stack.length - 1], show = ["home", "lib", "elib", "elibDl", "listen", "favs", "cal", "tasbih", "hifz", "mine", "lat"].indexOf(v.type) >= 0;
     if (!tabsEl) {
       tabsEl = el("nav"); tabsEl.id = "tabs";
       var pill = el("div", "tpill");
@@ -1969,6 +1973,226 @@
       });
       viewEl.appendChild(l2);
     }
+  }
+
+  /* ===== المكتبة الإلكترونية: شبكة الفكر (alfeker.net) — مكتبة شيعية ===== */
+  var EL_HOST = "alfeker.net", EL_BASE = "https://alfeker.net";
+  function elDls() { try { return JSON.parse(localStorage.getItem("elDl") || "{}") || {}; } catch (e) { return {}; } }
+  function elSetDls(o) { try { localStorage.setItem("elDl", JSON.stringify(o)); } catch (e) {} }
+  function elAbs(u) {
+    if (!u) return "";
+    try {
+      var a = new URL(u, EL_BASE + "/");
+      if (a.protocol !== "https:" || a.hostname.replace(/^www\./, "") !== EL_HOST) return "";
+      return a.href;
+    } catch (e) { return ""; }
+  }
+  function elCap() { return (window.Capacitor && window.Capacitor.Plugins) || {}; }
+  function elGetText(url) {
+    var P = elCap();
+    function viaFetch() { return fetch(url).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.text(); }); }
+    if (P.CapacitorHttp) {
+      return P.CapacitorHttp.get({ url: url, responseType: "text", connectTimeout: 20000, readTimeout: 30000 }).then(function (r) {
+        if (r.status !== 200 || typeof r.data !== "string") throw new Error("http " + r.status);
+        return r.data;
+      }).catch(viaFetch);
+    }
+    return viaFetch();
+  }
+  function elIds(node) {
+    var s = {}, n = 0;
+    Array.prototype.forEach.call(node.querySelectorAll('a[href*="/b/"]'), function (a) {
+      var m = /\/b\/(\d+)\/?/.exec(a.getAttribute("href") || "");
+      if (m && !s[m[1]]) { s[m[1]] = 1; n++; }
+    });
+    return n;
+  }
+  function elCard(a) {
+    var n = a, best = a.parentElement;
+    for (var i = 0; i < 7 && n.parentElement; i++) {
+      n = n.parentElement;
+      if (n === document.body || elIds(n) > 1) break;
+      best = n;
+      if (n.querySelector('a[href*="fk_dl="]')) break;
+    }
+    return best || a;
+  }
+  function elParseList(html) {
+    var doc = new DOMParser().parseFromString(html, "text/html"), by = {}, order = [];
+    Array.prototype.forEach.call(doc.querySelectorAll('a[href*="/b/"]'), function (a) {
+      var m = /\/b\/(\d+)\/?/.exec(a.getAttribute("href") || "");
+      if (!m) return;
+      var id = m[1], b = by[id];
+      if (!b) { b = by[id] = { id: id, t: "", c: "", au: "", dl: "", pg: 0, _a: a }; order.push(id); }
+      var img = a.querySelector("img");
+      if (img && !b.c) {
+        var s = img.getAttribute("src") || img.getAttribute("data-src") || img.getAttribute("data-lazy-src") || "";
+        if (/uploads\/pictures/.test(s)) b.c = elAbs(s);
+        var al = (img.getAttribute("alt") || "").trim();
+        if (al.length > b.t.length && al.length < 220) b.t = al;
+      }
+      var tx = (a.textContent || "").replace(/\s+/g, " ").trim();
+      if (tx.length > b.t.length && tx.length < 220) b.t = tx;
+    });
+    var out = [];
+    order.forEach(function (id) {
+      var b = by[id], card = elCard(b._a);
+      var wa = card.querySelector('a[href*="/writer/"], a[href*="/author/"]');
+      if (wa) b.au = (wa.textContent || "").replace(/\s+/g, " ").trim().slice(0, 120);
+      var dl = card.querySelector('a[href*="fk_dl="]'), dm = dl && /fk_dl=(\d+)/.exec(dl.getAttribute("href") || "");
+      if (dm) b.dl = dm[1];
+      var pm = /(\d{1,5})\s*صفح/.exec(card.textContent || "");
+      if (pm) b.pg = +pm[1];
+      if (!b.c) b.c = EL_BASE + "/uploads/pictures/.thumb/b" + id + ".jpg";
+      delete b._a;
+      if (b.t) out.push(b);
+    });
+    var nx = doc.querySelector('a[rel~="next"]');
+    return { books: out, next: nx ? elAbs(nx.getAttribute("href")) : "" };
+  }
+  function elPageUrl(n) { return EL_BASE + "/books/" + (n > 1 ? "?pg=" + n : ""); }
+  function elDlUrl(b) { return /^\d+$/.test(b.dl || "") ? EL_BASE + "/?fk_dl=" + b.dl + "&i=0" : ""; }
+  function elFmt(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.round(n / 1024) + " KB"; }
+
+  function elDownload(b, done) {
+    var url = elDlUrl(b), P = elCap();
+    if (!url) { window.open(b.link || (EL_BASE + "/b/" + b.id + "/"), "_blank"); return done(false); }
+    if (!P.CapacitorHttp || !P.Filesystem) { window.open(url, "_blank"); return done(false); }
+    toast("جارٍ التنزيل… قد يستغرق دقائق");
+    P.CapacitorHttp.get({ url: url, responseType: "blob", connectTimeout: 30000, readTimeout: 300000 }).then(function (r) {
+      if (r.status !== 200 || typeof r.data !== "string") throw new Error("http " + r.status);
+      var head = ""; try { head = atob(r.data.slice(0, 8)); } catch (e) {}
+      if (head.indexOf("%PDF") !== 0) throw new Error("notpdf");
+      return P.Filesystem.writeFile({ path: "elib/" + b.id + ".pdf", data: r.data, directory: "DATA", recursive: true }).then(function () {
+        var d = elDls();
+        d[b.id] = { id: b.id, t: b.t, au: b.au, c: b.c, pg: b.pg, sz: Math.round(r.data.length * 0.75), ts: Date.now() };
+        elSetDls(d); toast("تم التنزيل ✓"); done(true);
+      });
+    }).catch(function () {
+      toast("تعذّر التنزيل المباشر — سيُفتح الرابط بالمتصفح");
+      window.open(url, "_blank"); done(false);
+    });
+  }
+  function elOpen(id) {
+    var P = elCap();
+    if (!P.Filesystem || !P.Share) return toast("غير متاح على هذا الجهاز");
+    P.Filesystem.getUri({ path: "elib/" + id + ".pdf", directory: "DATA" }).then(function (r) {
+      return P.Share.share({ title: (elDls()[id] || {}).t || "كتاب", files: [r.uri], dialogTitle: "فتح الكتاب بتطبيق PDF" });
+    }).catch(function () { toast("تعذّر فتح الملف"); });
+  }
+  function elRemove(id, done) {
+    var P = elCap();
+    function fin() { var d = elDls(); delete d[id]; elSetDls(d); toast("تم الحذف"); done && done(); }
+    if (!P.Filesystem) return fin();
+    P.Filesystem.deleteFile({ path: "elib/" + id + ".pdf", directory: "DATA" }).then(fin, fin);
+  }
+  function elHero(sub) {
+    var h = el("div", "elhero");
+    h.appendChild(el("div", "elh1", "🌐 المكتبة الإلكترونية"));
+    h.appendChild(el("div", "elh2", sub || "كتب شيعية من شبكة الفكر — نزّل واحذف براحتك"));
+    return h;
+  }
+  function elCover(src) {
+    var im = el("img", "elcov"); im.loading = "lazy"; im.referrerPolicy = "no-referrer"; im.alt = "";
+    im.onerror = function () { im.style.visibility = "hidden"; };
+    im.src = src; return im;
+  }
+
+  function renderElib(v) {
+    titleEl.textContent = "المكتبة الإلكترونية";
+    viewEl.innerHTML = "";
+    viewEl.appendChild(elHero());
+    var bar = el("div", "elbar"), dls = elDls(), nd = Object.keys(dls).length;
+    var b1 = el("button", "chip elchip", "📥 تنزيلاتي (" + nd + ")"); b1.onclick = function () { go({ type: "elibDl" }); };
+    var b2 = el("button", "chip", "🔄 تحديث"); b2.onclick = function () { v.books = null; v.page = 0; render(); };
+    bar.appendChild(b1); bar.appendChild(b2); viewEl.appendChild(bar);
+    var grid = el("div", "elgrid"), more = el("div", "elmore"), msg = el("div", "empty", "");
+    viewEl.appendChild(grid); viewEl.appendChild(msg); viewEl.appendChild(more);
+    function card(b) {
+      var c = el("button", "elcard");
+      var w = el("div", "elcw"); w.appendChild(elCover(b.c));
+      if (dls[b.id]) w.appendChild(el("span", "elbadge", "✓ منزّل"));
+      c.appendChild(w);
+      c.appendChild(el("div", "elct", b.t));
+      if (b.au) c.appendChild(el("div", "elca", b.au));
+      c.onclick = function () { go({ type: "elibBook", book: b }); };
+      return c;
+    }
+    function paint() {
+      grid.innerHTML = ""; (v.books || []).forEach(function (b) { grid.appendChild(card(b)); });
+      more.innerHTML = "";
+      if (v.books && v.books.length && !v.end) {
+        var mb = el("button", "chip elchip", "عرض المزيد"); mb.onclick = load; more.appendChild(mb);
+      }
+    }
+    function load() {
+      if (v.busy) return; v.busy = true; msg.textContent = "جارٍ التحميل…"; more.innerHTML = "";
+      var n = (v.page || 0) + 1, url = v.nextUrl || elPageUrl(n);
+      elGetText(url).then(function (html) {
+        var r = elParseList(html), seen = {};
+        (v.books || []).forEach(function (b) { seen[b.id] = 1; });
+        var fresh = r.books.filter(function (b) { return !seen[b.id]; });
+        if (!fresh.length) { v.end = true; if (!(v.books || []).length) throw new Error("parse"); }
+        v.books = (v.books || []).concat(fresh); v.page = n; v.nextUrl = r.next || "";
+        msg.textContent = ""; v.busy = false; paint();
+      }).catch(function () {
+        v.busy = false;
+        msg.textContent = (v.books && v.books.length) ? "" : "تعذّر قراءة بيانات الموقع (تأكد من الإنترنت، أو أن الموقع غيّر تصميمه).";
+        if (!(v.books && v.books.length)) { var rt = el("button", "chip elchip", "إعادة المحاولة"); rt.onclick = load; more.appendChild(rt); }
+        else paint();
+      });
+    }
+    if (v.books && v.books.length) paint(); else load();
+  }
+
+  function renderElibBook(v) {
+    var b = v.book; titleEl.textContent = b.t;
+    viewEl.innerHTML = "";
+    var wrap = el("div", "eldet"), im = elCover(b.c.replace("/.thumb/", "/"));
+    im.onerror = function () { if (im.src.indexOf(".thumb") < 0) im.src = b.c; };
+    wrap.appendChild(im);
+    wrap.appendChild(el("h2", "eldt", b.t));
+    if (b.au) wrap.appendChild(el("div", "elda", "✍️ " + b.au));
+    if (b.pg) wrap.appendChild(el("div", "elda", "📄 " + b.pg + " صفحة"));
+    wrap.appendChild(el("div", "elsrc", "المصدر: شبكة الفكر — مكتبة شيعية"));
+    var act = el("div", "elact");
+    function paintAct() {
+      act.innerHTML = ""; var d = elDls()[b.id];
+      if (d) {
+        var o = el("button", "elbtn", "📖 فتح"); o.onclick = function () { elOpen(b.id); };
+        var x = el("button", "elbtn danger", "🗑 حذف من الجهاز"); x.onclick = function () { if (confirm("حذف هذا الكتاب من جهازك؟")) elRemove(b.id, paintAct); };
+        act.appendChild(o); act.appendChild(x);
+      } else {
+        var g = el("button", "elbtn", "⬇ تنزيل الكتاب");
+        g.onclick = function () { g.disabled = true; g.textContent = "جارٍ التنزيل…"; elDownload(b, function () { paintAct(); }); };
+        act.appendChild(g);
+      }
+      var w = el("button", "chip", "🔗 فتح بالموقع"); w.onclick = function () { window.open(EL_BASE + "/b/" + b.id + "/", "_blank"); };
+      act.appendChild(w);
+    }
+    paintAct(); wrap.appendChild(act); viewEl.appendChild(wrap);
+  }
+
+  function renderElDl() {
+    titleEl.textContent = "تنزيلاتي";
+    viewEl.innerHTML = "";
+    viewEl.appendChild(elHero("كتبك المنزّلة على جهازك"));
+    var d = elDls(), ids = Object.keys(d).sort(function (a, b) { return d[b].ts - d[a].ts; });
+    if (!ids.length) { viewEl.appendChild(el("div", "empty", "لا توجد كتب منزّلة بعد.")); return; }
+    var tot = 0; ids.forEach(function (i) { tot += d[i].sz || 0; });
+    viewEl.appendChild(el("div", "hello", ids.length + " كتاب • " + elFmt(tot)));
+    var list = el("div", "list");
+    ids.forEach(function (id) {
+      var x = d[id], r = el("div", "row book elrow"), k = el("div", "bk");
+      k.appendChild(el("div", "bt", x.t)); if (x.au) k.appendChild(el("div", "ba", x.au));
+      k.appendChild(el("div", "bp", elFmt(x.sz || 0)));
+      var cv = elCover(x.c); cv.className = "bcov";
+      var bo = el("button", "chip", "فتح"); bo.onclick = function () { elOpen(id); };
+      var bx = el("button", "chip", "🗑"); bx.onclick = function () { if (confirm("حذف «" + x.t + "» من جهازك؟")) elRemove(id, renderElDl); };
+      var bs = el("div", "elrb"); bs.appendChild(bo); bs.appendChild(bx);
+      r.appendChild(cv); r.appendChild(k); r.appendChild(bs); list.appendChild(r);
+    });
+    viewEl.appendChild(list);
   }
 
   var sheetEl = null, scrollTimer = null, restoring = false, curBook = null, io = null;

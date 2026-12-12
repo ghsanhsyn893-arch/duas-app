@@ -538,3 +538,37 @@ html[data-bg="1"] body::before{transform:translateZ(0);will-change:transform}
 .lseg button{position:relative;z-index:1;flex:1;border:0;background:transparent;color:#9b98ab;font:inherit;font-size:19px;font-weight:700;
   padding:13px 8px;border-radius:999px;cursor:pointer;transition:color .3s}
 .lseg button.on{color:#000}
+
+/* ===== المكتبة الإلكترونية (قسم مميّز) ===== */
+.elhero{position:relative;overflow:hidden;border-radius:22px;padding:22px 18px;margin-bottom:14px;color:#fff;text-align:center;
+  background:linear-gradient(135deg,#0b2a20 0%,#1b6a4f 55%,#b8892b 120%);box-shadow:0 8px 24px rgba(15,61,46,.28);border:1px solid rgba(230,194,99,.45)}
+.elhero::before{content:"";position:absolute;inset:0;opacity:.12;
+  background:radial-gradient(circle at 20% 20%,#fff 0 2px,transparent 3px) 0 0/26px 26px}
+.elh1{position:relative;font-size:23px;font-weight:800;letter-spacing:.3px}
+.elh2{position:relative;font-size:13.5px;margin-top:6px;opacity:.92}
+.elbar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.elchip{border-color:var(--gold);color:var(--brand);font-weight:700;background:color-mix(in srgb,var(--gold) 16%,var(--card))}
+:root[data-theme="dark"] .elchip{color:var(--gold)}
+.elgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media (max-width:420px){.elgrid{grid-template-columns:repeat(2,1fr)}}
+.elcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;font:inherit;color:var(--ink);
+  text-align:right;cursor:pointer;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:6px}
+.elcard:active{transform:scale(.97)}
+.elcw{position:relative;aspect-ratio:3/4;border-radius:9px;overflow:hidden;background:linear-gradient(160deg,var(--line),var(--card))}
+.elcov{width:100%;height:100%;object-fit:cover;display:block}
+.elbadge{position:absolute;top:6px;right:6px;background:var(--brand-2);color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+.elct{font-size:13.5px;font-weight:700;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.elca{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.elmore{display:flex;justify-content:center;margin:18px 0 70px}
+.eldet{display:flex;flex-direction:column;align-items:center;gap:10px;padding-bottom:70px}
+.eldet .elcov{width:190px;height:auto;aspect-ratio:3/4;border-radius:12px;box-shadow:0 8px 22px rgba(0,0,0,.3)}
+.eldt{margin:6px 0 0;font-size:21px;text-align:center;color:var(--brand-2)}
+.elda{font-size:15px;color:var(--muted)}
+.elsrc{font-size:12.5px;color:var(--gold);font-weight:700}
+.elact{display:flex;flex-direction:column;gap:10px;width:100%;max-width:340px;margin-top:10px}
+.elbtn{border:0;border-radius:14px;padding:14px;font:inherit;font-size:17px;font-weight:800;color:#fff;cursor:pointer;
+  background:linear-gradient(135deg,var(--brand-2),var(--brand));box-shadow:var(--shadow)}
+.elbtn.danger{background:linear-gradient(135deg,#b3402f,#7d2418)}
+.elbtn:disabled{opacity:.6}
+.elrow .bcov{width:56px;height:80px}
+.elrb{display:flex;flex-direction:column;gap:6px}
