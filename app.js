@@ -2093,7 +2093,8 @@
   }
 
   function elDecode(h) { try { return (new DOMParser().parseFromString(h || "", "text/html").documentElement.textContent || "").replace(/\s+/g, " ").trim(); } catch (e) { return h || ""; } }
-  function elSearch(q, n) {
+  function elNorm(t) { return String(t || "").replace(/[ً-ْـ]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").trim().toLowerCase(); }
+  function elRest(q, n) {
     var url = EL_BASE + "/wp-json/wp/v2/book?search=" + encodeURIComponent(q) + "&per_page=20&page=" + n + "&_fields=id,link,title";
     return elGetText(url).then(function (t) {
       var arr = JSON.parse(t), out = [];
@@ -2105,6 +2106,31 @@
         if (tt) out.push({ id: m[1], t: tt, c: EL_BASE + "/uploads/pictures/.thumb/b" + m[1] + ".jpg", au: "", dl: String(x.id), pg: 0 });
       });
       return { books: out, more: arr.length >= 20 };
+    });
+  }
+  var elIndex = null;
+  function elCrawl(q) {
+    var nq = elNorm(q), words = nq.split(" ");
+    function hit(b) { var h = elNorm(b.t + " " + (b.au || "")); return words.every(function (w) { return h.indexOf(w) >= 0; }); }
+    var found = [], seen = {}, page = 1, empty = 0;
+    function step() {
+      if (page > 25 || found.length >= 20) return Promise.resolve(found);
+      return elGetText(elPageUrl(page)).then(function (html) {
+        var r = elParseList(html), fresh = 0;
+        r.books.forEach(function (b) { if (!seen[b.id]) { seen[b.id] = 1; fresh++; if (hit(b)) found.push(b); } });
+        page++; if (!fresh) return found; return step();
+      }).catch(function () { return found; });
+    }
+    return step();
+  }
+  function elSearch(q, n) {
+    return elRest(q, n).catch(function () { return { books: [], more: false }; }).then(function (r) {
+      if (r.books.length || n > 1) return r;
+      var q2 = elNorm(q);
+      return (q2 !== q.toLowerCase() ? elRest(q2, 1).catch(function () { return { books: [], more: false }; }) : Promise.resolve(r)).then(function (r2) {
+        if (r2.books.length) return r2;
+        return elCrawl(q).then(function (list) { return { books: list, more: false }; });
+      });
     });
   }
 
