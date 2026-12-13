@@ -2508,10 +2508,16 @@
   function elPdfData(id) {
     var P = elCap();
     return P.Filesystem.readFile({ path: "elib/" + id + ".pdf", directory: "DATA" }).then(function (r) {
-      var bin = atob(r.data), u = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-      return u;
+      var slow = function () { var bin = atob(r.data), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+      if (typeof fetch !== "function") return slow();
+      return fetch("data:application/pdf;base64," + r.data).then(function (x) { return x.arrayBuffer(); }).then(function (b) { return new Uint8Array(b); }).catch(slow);
     });
+  }
+  // مسار مباشر للملف (يقرأ pdf.js الصفحات المطلوبة فقط) — null إن لم يتوفر
+  function elPdfUrl(id) {
+    var P = elCap(), C = window.Capacitor;
+    if (!P.Filesystem || !P.Filesystem.getUri || !C || !C.convertFileSrc) return Promise.resolve(null);
+    return P.Filesystem.getUri({ path: "elib/" + id + ".pdf", directory: "DATA" }).then(function (r) { return r && r.uri ? C.convertFileSrc(r.uri) : null; }).catch(function () { return null; });
   }
   function renderElibPdf(v) {
     var d = elDls()[v.id] || {}, key = v.id;
@@ -2575,9 +2581,14 @@
     }, { passive: true });
     wrapS.addEventListener("click", function (e) { if (e.pointerType === "mouse" || (e.detail && !("ontouchstart" in window))) document.body.classList.toggle("elfs"); });
     function setZoom(z) { zoom = Math.max(1, Math.min(3, Math.round(z * 4) / 4)); box.style.width = (zoom * 100) + "%"; redrawAll(); toast("التكبير " + Math.round(zoom * 100) + "٪"); }
-    Promise.all([elPdfLib(), elPdfData(key)]).then(function (a) {
+    box.textContent = "⏳ جاري فتح الكتاب…";
+    Promise.all([elPdfLib(), elPdfUrl(key)]).then(function (a) {
       var u = function (dd) { return new URL("./pdfjs/" + dd + "/", document.baseURI).href; };
-      return a[0].getDocument({ data: a[1], wasmUrl: u("wasm"), standardFontDataUrl: u("standard_fonts"), iccUrl: u("iccs"), cMapUrl: u("cmaps"), cMapPacked: true, isOffscreenCanvasSupported: false, isImageDecoderSupported: false, useWorkerFetch: false }).promise;
+      function open(src) { var o = { wasmUrl: u("wasm"), standardFontDataUrl: u("standard_fonts"), iccUrl: u("iccs"), cMapUrl: u("cmaps"), cMapPacked: true, isOffscreenCanvasSupported: false, isImageDecoderSupported: false, useWorkerFetch: false }; for (var k in src) o[k] = src[k]; return a[0].getDocument(o).promise; }
+      function viaData() { return elPdfData(key).then(function (dt) { return open({ data: dt }); }); }
+      if (!a[1]) return viaData();
+      var t, to = new Promise(function (_, rj) { t = setTimeout(function () { rj(new Error("slow")); }, 7000); });
+      return Promise.race([open({ url: a[1], rangeChunkSize: 262144, disableAutoFetch: true, disableStream: false }), to]).then(function (p) { clearTimeout(t); return p; }, function () { clearTimeout(t); return viaData(); });
     }).then(function (pdf) {
       box.innerHTML = ""; N = pdf.numPages;
       var dpr = Math.min(window.devicePixelRatio || 1, 2);
