@@ -2409,7 +2409,9 @@
     elWarn(function () { render(); });
     return false;
   }
+  function elApplyGlass() { try { if (elJ("elGlass", false)) document.documentElement.setAttribute("data-elglass", "1"); else document.documentElement.removeAttribute("data-elglass"); } catch (e) {} }
   function renderElib(v) {
+    elApplyGlass();
     titleEl.textContent = "المكتبة الإلكترونية";
     viewEl.innerHTML = "";
     viewEl.appendChild(elHero());
@@ -2424,6 +2426,9 @@
     var b2 = el("button", "chip elchip", "⭐ المفضلة (" + nf + ")"); b2.onclick = function () { go({ type: "elibFav" }); };
     var b3 = el("button", "chip elchip", "📂 قوائمي"); b3.onclick = function () { go({ type: "elibLists", tab: "reading" }); };
     bar.appendChild(b1); bar.appendChild(b2); bar.appendChild(b3);
+    var gl = el("button", "chip elchip", elJ("elGlass", false) ? "💧 زجاج سائل: يعمل" : "💧 زجاج سائل: متوقف");
+    gl.onclick = function () { var on = !elJ("elGlass", false); elJS("elGlass", on); elApplyGlass(); gl.textContent = on ? "💧 زجاج سائل: يعمل" : "💧 زجاج سائل: متوقف"; toast(on ? "تم تشغيل الزجاج السائل" : "تم إيقافه"); };
+    bar.appendChild(gl);
     if (elQCount()) { var b4 = el("button", "chip elchip", "⏳ قائمة التنزيل (" + elQCount() + ")"); b4.onclick = function () { go({ type: "elibQ" }); }; bar.appendChild(b4); }
     viewEl.appendChild(bar);
     elQ.forEach(function (qi) { if (qi.state === "wait" || qi.state === "run") { var qb = el("div", "elpb"); qb.style.flexDirection = "column"; elBindProg(qb, qi, function () { render(); }); viewEl.appendChild(qb); } });
