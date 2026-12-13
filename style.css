@@ -688,3 +688,27 @@ button{touch-action:manipulation}
   :root[data-elglass] .elrow2,:root[data-elglass] .elchip{background:rgba(255,255,255,.85)!important}}
 @media (prefers-reduced-transparency:reduce){
   :root[data-elglass] .elrow2,:root[data-elglass] .elchip{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--card)!important}}
+
+/* ===== بدون نت + تحديد + اقتباسات + إحصائيات ===== */
+.eloffn{background:#fff3cd;color:#664d03;border-radius:12px;padding:10px 12px;margin:8px 0;font-weight:700}
+:root[data-theme="dark"] .eloffn{background:#3a3010;color:#ffe08a}
+.eloff{margin:8px 0;display:flex;flex-direction:column;gap:10px}
+.elrow2.sel{outline:3px solid var(--brand-2);background:color-mix(in srgb,var(--brand-2) 14%,var(--card))}
+.elselbar{position:fixed;left:10px;right:10px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:40;display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:18px;background:var(--brand);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.elselc{flex:1;font-weight:800}
+.elselbar .elbtn{min-height:44px;padding:0 14px}
+.elselbar .elbtn.alt{background:rgba(255,255,255,.18)}
+.elqc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;box-shadow:var(--shadow)}
+.elqx{font-size:17px;line-height:1.9;font-weight:700;white-space:pre-wrap}
+.elqn{margin-top:6px;color:var(--muted);font-size:14px}
+.elqs{margin:8px 0;color:var(--gold);font-weight:700;font-size:14px}
+.elqta{width:100%;border-radius:12px;border:1px solid var(--line);padding:10px;font:inherit;font-size:16px;line-height:1.8;background:#fff;color:#222}
+.elwbox .elbtn.alt{background:#e6e6e6;color:#222}
+.elstg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}
+.elstb{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 6px;text-align:center;box-shadow:var(--shadow)}
+.elsti{font-size:24px}.elstn{font-size:24px;font-weight:800;color:var(--brand-2)}.elstl{font-size:12px;color:var(--muted)}
+.elwk{display:flex;align-items:flex-end;justify-content:space-between;gap:6px;height:120px;padding-top:10px}
+.elwkc{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px}
+.elwkb{width:100%;max-width:30px;border-radius:6px 6px 2px 2px;background:var(--line)}
+.elwkb.ok{background:var(--brand-2)}
+.elwkv{font-size:11px;color:var(--muted)}.elwkd{font-size:12px;font-weight:700}
