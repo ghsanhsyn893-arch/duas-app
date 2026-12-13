@@ -1993,7 +1993,12 @@
     } catch (e) { return ""; }
   }
   function elCap() { return (window.Capacitor && window.Capacitor.Plugins) || {}; }
+  var elMemo = {};
   function elGetText(url) {
+    if (url.indexOf("fk_dl") < 0 && elMemo[url] && Date.now() - elMemo[url].t < 600000) return Promise.resolve(elMemo[url].v);
+    return elGetText0(url).then(function (t) { if (url.indexOf("fk_dl") < 0 && t && t.length < 800000) { elMemo[url] = { t: Date.now(), v: t }; } return t; });
+  }
+  function elGetText0(url) {
     var P = elCap();
     function viaFetch() { return fetch(url).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.text(); }); }
     if (P.CapacitorHttp) {
@@ -2322,7 +2327,7 @@
     return h;
   }
   function elCover(src) {
-    var im = el("img", "elcov"); im.loading = "lazy"; im.referrerPolicy = "no-referrer"; im.alt = "";
+    var im = el("img", "elcov"); im.loading = "lazy"; im.decoding = "async"; im.referrerPolicy = "no-referrer"; im.alt = "";
     im.onerror = function () { im.style.visibility = "hidden"; };
     im.src = src; return im;
   }
@@ -2422,6 +2427,13 @@
     if (elQCount()) { var b4 = el("button", "chip elchip", "⏳ قائمة التنزيل (" + elQCount() + ")"); b4.onclick = function () { go({ type: "elibQ" }); }; bar.appendChild(b4); }
     viewEl.appendChild(bar);
     elQ.forEach(function (qi) { if (qi.state === "wait" || qi.state === "run") { var qb = el("div", "elpb"); qb.style.flexDirection = "column"; elBindProg(qb, qi, function () { render(); }); viewEl.appendChild(qb); } });
+    var tp = el("div", "elbar eltopics");
+    [["الكل", ""], ["عقائد", "عقائد"], ["تفسير", "تفسير"], ["فقه", "فقه"], ["سيرة", "سيرة"], ["تاريخ", "تاريخ"], ["أخلاق", "أخلاق"], ["أدعية", "دعاء"], ["حديث", "حديث"], ["رجال", "رجال"], ["أصول", "اصول"], ["لغة", "لغة"]].forEach(function (t) {
+      var c = el("button", "chip elchip" + ((v.q || "") === t[1] ? " on" : ""), t[0]);
+      c.onclick = function () { inp.value = t[1]; doSearch(); };
+      tp.appendChild(c);
+    });
+    viewEl.appendChild(tp);
     var hs = elHist();
     if (hs.length && !v.q) {
       var hb = el("div", "elbar");
@@ -2461,7 +2473,10 @@
       return c;
     }
     function paint() {
-      grid.innerHTML = ""; (v.books || []).forEach(function (b) { grid.appendChild(row(b)); });
+      grid.innerHTML = "";
+      var bl = (v.books || []).slice(); if (v.sort) bl.sort(function (a, b) { return a.t.localeCompare(b.t, "ar"); });
+      if (bl.length > 3) { var st = el("button", "chip elchip", v.sort ? "↕ ترتيب: أبجدي" : "↕ ترتيب: الأحدث"); st.style.margin = "0 0 8px"; st.onclick = function () { v.sort = !v.sort; paint(); }; grid.appendChild(st); }
+      bl.forEach(function (b) { grid.appendChild(row(b)); });
       more.innerHTML = "";
       if (v.books && v.books.length && !v.end) { var mb = el("button", "chip elchip", "عرض المزيد"); mb.onclick = load; more.appendChild(mb); }
     }
@@ -2556,11 +2571,46 @@
       var cl = el("button", "elbtn", "تم"); cl.style.width = "100%"; cl.onclick = function () { ov.remove(); };
       bx.appendChild(rg); bx.appendChild(cl); ov.appendChild(bx); document.body.appendChild(ov);
     });
-    tbtn("🌙", function () { night = !night; elJS("elNight", night); box.className = "elpdf" + (night ? " night" : ""); });
+    var mode = elJ("elMode", night ? 2 : 0);
+    function applyMode() { box.className = "elpdf" + (mode === 2 ? " night" : mode === 1 ? " sepia" : ""); }
+    tbtn("🌙", function () { mode = (mode + 1) % 3; elJS("elMode", mode); applyMode(); toast(["نهاري", "ورقي (مريح للعين)", "ليلي"][mode]); });
+    var pdfDoc = null;
+    tbtn("🔎", function () {
+      if (!pdfDoc) return toast("انتظر فتح الكتاب");
+      var ov = el("div", "elwarn"), bx = el("div", "elwbox");
+      bx.appendChild(el("div", "elwt", "🔎 بحث داخل الكتاب"));
+      var qi = el("input", "search"); qi.type = "search"; qi.placeholder = "اكتب كلمة…"; qi.style.margin = "10px 0";
+      var out = el("div", "elsres"), cl = el("button", "elbtn", "إغلاق"); cl.style.cssText = "width:100%;margin-top:10px"; cl.onclick = function () { stop = true; ov.remove(); };
+      var stop = false;
+      function run() {
+        var q = elNorm(qi.value); out.innerHTML = ""; stop = true; if (q.length < 2) return;
+        var my = stop = false, found = 0, scanned = 0, withText = 0; stop = false; var tokn = {};
+        var tk = tokn; run.tk = tk;
+        out.textContent = "جارٍ البحث…";
+        (function step(i) {
+          if (run.tk !== tk || stop || i > pdfDoc.numPages || found >= 40) { if (run.tk === tk && !found) out.textContent = withText ? "لا نتائج." : "هذا الكتاب مصوّر (بدون نص) فلا يمكن البحث داخله."; return; }
+          pdfDoc.getPage(i).then(function (pg) { return pg.getTextContent().then(function (tc) { try { pg.cleanup(); } catch (e) {} return tc; }); }).then(function (tc) {
+            if (run.tk !== tk) return;
+            var txt = tc.items.map(function (x) { return x.str; }).join(" "); if (txt.trim().length > 20) withText++;
+            var n = elNorm(txt), at = n.indexOf(q);
+            if (at >= 0) {
+              if (!found) out.innerHTML = "";
+              found++; var raw = txt.replace(/\s+/g, " ");
+              var r = el("button", "elsr", "ص " + i + " — …" + raw.slice(Math.max(0, at - 25), at + 45) + "…");
+              r.onclick = function () { stop = true; ov.remove(); goPage(i); };
+              out.appendChild(r);
+            }
+            step(i + 1);
+          }).catch(function () { step(i + 1); });
+        })(1);
+      }
+      qi.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); qi.blur(); run(); } };
+      bx.appendChild(qi); bx.appendChild(out); bx.appendChild(cl); ov.appendChild(bx); document.body.appendChild(ov); qi.focus();
+    });
     tbtn("＋", function () { setZoom(zoom + 0.25); });
     tbtn("－", function () { setZoom(zoom - 0.25); });
     viewEl.appendChild(tb); wrapS.appendChild(box); viewEl.appendChild(wrapS); viewEl.appendChild(info);
-    box.className = "elpdf" + (night ? " night" : "");
+    applyMode();
     box.appendChild(el("div", "empty", "جارٍ فتح الكتاب…"));
     var P = elCap();
     if (!P.Filesystem) { box.textContent = "غير متاح على هذا الجهاز"; return; }
@@ -2590,7 +2640,7 @@
       var t, to = new Promise(function (_, rj) { t = setTimeout(function () { rj(new Error("slow")); }, 7000); });
       return Promise.race([open({ url: a[1], rangeChunkSize: 262144, disableAutoFetch: true, disableStream: false }), to]).then(function (p) { clearTimeout(t); return p; }, function () { clearTimeout(t); return viaData(); });
     }).then(function (pdf) {
-      box.innerHTML = ""; N = pdf.numPages;
+      box.innerHTML = ""; N = pdf.numPages; pdfDoc = pdf;
       var dpr = Math.min(window.devicePixelRatio || 1, 2);
       function width() { return Math.max(260, box.clientWidth || window.innerWidth - 24); }
       function draw(h) {
