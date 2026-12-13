@@ -2372,7 +2372,9 @@
   var elAgreed = false;
   function elDeclined() { try { return localStorage.getItem("elDecl") === "1"; } catch (e) { return false; } }
   function elSetDecl(x) { try { if (x) localStorage.setItem("elDecl", "1"); else localStorage.removeItem("elDecl"); } catch (e) {} }
+  function elClearOv() { Array.prototype.forEach.call(document.querySelectorAll(".elwarn,.elblockov"), function (x) { x.remove(); }); }
   function elWarn(onOk) {
+    elClearOv();
     var ov = el("div", "elwarn"), bx = el("div", "elwbox");
     bx.appendChild(el("div", "elwt", "⚠️ تنبيه مهم بشأن الكتب"));
     bx.appendChild(el("div", "elwp", "نود إعلامكم بأن المكتبة الإلكترونية قد تحتوي على كتب من المذهب السني، وهي كتب تُجلب من مصادر خارجية، ولا تمثل بالضرورة عقيدة التطبيق أو توجهه المذهبي."));
@@ -2388,6 +2390,7 @@
     // يعيد true إذا مسموح العرض
     if (elAgreed) return true;
     if (elDeclined()) {
+      elClearOv();
       var ov = el("div", "elblockov"), bx = el("div", "elwbox");
       bx.appendChild(el("div", "elwt", "🚫 لم توافق على الشروط"));
       bx.appendChild(el("div", "elwp", "لم توافق على شروط وإخلاء مسؤولية المكتبة الإلكترونية."));
@@ -2470,19 +2473,22 @@
     }
     function load() {
       if (v.busy) return; v.busy = true; msg.textContent = "جارٍ التحميل…"; more.innerHTML = "";
+      var tok = v.tok = (v.tok || 0) + 1, mine = tok;
       var n = (v.page || 0) + 1, seen = {};
       (v.books || []).forEach(function (b) { seen[b.id] = 1; });
       var p = v.q ? elSearch(v.q, n) : elGetText(v.nextUrl || elPageUrl(n)).then(function (html) { var r = elParseList(html); v.nextUrl = r.next || ""; return { books: r.books, more: true }; });
+      load.mine = mine;
       p.then(function (r) {
+        if (v.tok !== mine || stack[stack.length - 1] !== v) return;
         var fresh = r.books.filter(function (b) { return !seen[b.id] && elClassify(b) !== "sunni"; });
         if (!fresh.length && r.books.length && !r.end && r.more) { v.page = n; v.busy = false; return load(); }
         if (!fresh.length) { v.end = true; if (!(v.books || []).length) return fail(); }
         if (!r.more) v.end = true;
         v.books = (v.books || []).concat(fresh); v.page = n; msg.textContent = ""; v.busy = false; paint();
-      }).catch(fail);
+      }).catch(function () { if (v.tok === mine) fail(); });
     }
     function doSearch() {
-      v.q = inp.value.trim(); elAddHist(v.q); v.books = null; v.page = 0; v.end = false; v.nextUrl = ""; v.busy = false;
+      v.q = inp.value.trim(); elAddHist(v.q); v.books = null; v.page = 0; v.end = false; v.nextUrl = ""; v.busy = false; v.tok = (v.tok || 0) + 1;
       render();
     }
     sbtn.onclick = doSearch;
@@ -2579,17 +2585,17 @@
       function draw(h) {
         if (h.busy || h.done) return; h.busy = true;
         pdf.getPage(h.n).then(function (pg) {
-          var vp0 = pg.getViewport({ scale: 1 }), sc = width() / vp0.width, vp = pg.getViewport({ scale: sc * dpr });
+          var vp0 = pg.getViewport({ scale: 1 }), sc = width() / vp0.width, vp = pg.getViewport({ scale: Math.min(sc * dpr, 1400 / vp0.width) });
           var cv = h.cv; cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
           cv.style.width = "100%"; cv.style.height = "auto";
           h.el.style.aspectRatio = vp0.width + "/" + vp0.height;
-          return pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise.then(function () { h.done = true; h.busy = false; });
+          return pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise.then(function () { h.done = true; h.busy = false; try { pg.cleanup(); } catch (e) {} });
         }).catch(function (e) { h.busy = false; h.err = (h.err || 0) + 1; if (h.err === 1) { setTimeout(function () { draw(h); }, 800); } else { h.el.textContent = "تعذّر عرض الصفحة " + h.n + ": " + String(e && e.message || e).slice(0, 100); h.el.style.aspectRatio = "auto"; h.el.style.padding = "20px"; h.el.style.color = "#900"; h.done = true; } });
       }
       function drop(h) { if (h.done) { h.cv.width = 1; h.cv.height = 1; h.done = false; } }
       var obs = ("IntersectionObserver" in window) ? new IntersectionObserver(function (es) {
         es.forEach(function (e) { var h = e.target.__h; if (e.isIntersecting) draw(h); else drop(h); });
-      }, { rootMargin: "1800px 0px" }) : null;
+      }, { rootMargin: "1100px 0px" }) : null;
       for (var i = 1; i <= N; i++) {
         var hd = el("div", "elpage"), cv = document.createElement("canvas");
         hd.style.aspectRatio = "1/1.4"; hd.appendChild(cv);
@@ -2600,7 +2606,7 @@
         holders.forEach(function (h) { h.done = false; h.cv.width = 1; h.cv.height = 1; });
         setTimeout(function () {
           var H = window.innerHeight;
-          holders.forEach(function (h) { var r = h.el.getBoundingClientRect(); if (r.bottom > -1800 && r.top < H + 1800) draw(h); });
+          holders.forEach(function (h) { var r = h.el.getBoundingClientRect(); if (r.bottom > -1100 && r.top < H + 1100) draw(h); });
           goPage(curPage);
         }, 60);
       };
