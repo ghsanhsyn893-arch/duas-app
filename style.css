@@ -712,3 +712,11 @@ button{touch-action:manipulation}
 .elwkb{width:100%;max-width:30px;border-radius:6px 6px 2px 2px;background:var(--line)}
 .elwkb.ok{background:var(--brand-2)}
 .elwkv{font-size:11px;color:var(--muted)}.elwkd{font-size:12px;font-weight:700}
+
+/* ===== إصلاحات من فحص الوكلاء ===== */
+.tpill{min-width:0}
+.tab{min-width:0;flex:1 1 0;padding:7px 2px}
+.tab span{white-space:nowrap}
+@media (max-width:380px){.tab{font-size:10px}.tab svg{width:21px;height:21px}}
+:root[data-theme="dark"] .hf-yes,:root[data-theme="dark"] .chip.hf-yes{color:#1a1200}
+:root[data-theme="dark"] .resume,:root[data-theme="dark"] .chip.on,:root[data-theme="dark"] .ibadge.done,:root[data-theme="dark"] .elbadge,:root[data-theme="dark"] .elbtn{background:#237a5a;color:#fff}

@@ -110,7 +110,8 @@
       return Array.isArray(m) ? m.filter(function (x) { return x && typeof x.id === "string" && typeof x.title === "string" && typeof x.text === "string"; }) : [];
     } catch (e) { return []; }
   }
-  function setMine(m) { try { localStorage.setItem("mine", JSON.stringify(m)); } catch (e) {} }
+  var mineFail = false;
+  function setMine(m) { mineFail = false; try { localStorage.setItem("mine", JSON.stringify(m)); } catch (e) { mineFail = true; toast("تعذّر الحفظ: مساحة التخزين ممتلئة"); } }
   function syncMine() {
     Object.keys(ITEMS).forEach(function (k) { if (k.indexOf("my:") === 0) delete ITEMS[k]; });
     getMine().forEach(function (x) { ITEMS["my:" + x.id] = { title: x.title.slice(0, 200), text: x.text.length > MINE_MAX ? x.text.slice(0, MINE_MAX) + "\n\n… (قُصّ النص لطوله)" : x.text, mine: true }; });
@@ -1447,7 +1448,7 @@
         m.push({ id: Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), title: t, text: body, t: Date.now() });
       }
       setMine(m); syncMine(); buildIndex();
-      toast("تم الحفظ");
+      if (!mineFail) toast("تم الحفظ");
       stack.pop(); render(); window.scrollTo(0, 0);
     };
     var wrap = el("div", "reader-tools"); wrap.appendChild(sv); viewEl.appendChild(wrap);
@@ -1772,7 +1773,7 @@
         var id = v.key.slice(3);
         setMine(getMine().filter(function (x) { return x.id !== id; }));
         syncMine(); buildIndex();
-        toast("تم الحذف");
+        if (!mineFail) toast("تم الحذف");
         stack.pop(); render();
       };
       tools.appendChild(eb); tools.appendChild(db);
@@ -1986,7 +1987,7 @@
   /* ===== المكتبة الإلكترونية: شبكة الفكر (alfeker.net) — مكتبة شيعية ===== */
   var EL_HOST = "alfeker.net", EL_BASE = "https://alfeker.net";
   function elDls() { try { return JSON.parse(localStorage.getItem("elDl") || "{}") || {}; } catch (e) { return {}; } }
-  function elSetDls(o) { try { localStorage.setItem("elDl", JSON.stringify(o)); } catch (e) {} }
+  function elSetDls(o) { try { localStorage.setItem("elDl", JSON.stringify(o)); return true; } catch (e) { return false; } }
   function elAbs(u) {
     if (!u) return "";
     try {
@@ -2139,7 +2140,8 @@
     function finish(sz) {
       var d = elDls();
       d[key] = { id: key, base: b.id, t: b.t + (part.label ? " — " + part.label : ""), au: b.au, c: b.c, pg: b.pg, sz: sz, ts: Date.now() };
-      elSetDls(d); toast("تم التنزيل ✓"); done(true);
+      if (!elSetDls(d)) { toast("⚠️ المساحة ممتلئة — لم يُسجَّل الكتاب. احذف شيئاً وأعد المحاولة"); return done(false); }
+      toast("تم التنزيل ✓"); done(true);
     }
     function viaHttp() {
       if (!P.CapacitorHttp) { toast("التنزيل غير متاح على هذا الجهاز"); return done(false); }
@@ -2318,6 +2320,8 @@
   var elWake = null;
   function elReaderCleanup() {
     document.body.classList.remove("elfs");
+    if (window.__elOnScroll) { window.removeEventListener("scroll", window.__elOnScroll); window.__elOnScroll = null; }
+    try { if (window.__elPdf && window.__elPdf.destroy) window.__elPdf.destroy(); } catch (e) {} window.__elPdf = null;
     try { if (elWake && elWake.release) elWake.release(); } catch (e) {} elWake = null;
   }
   function elKeepAwake() {
@@ -2700,7 +2704,7 @@
       var t, to = new Promise(function (_, rj) { t = setTimeout(function () { rj(new Error("slow")); }, 7000); });
       return Promise.race([open({ url: a[1], rangeChunkSize: 262144, disableAutoFetch: true, disableStream: false }), to]).then(function (p) { clearTimeout(t); return p; }, function () { clearTimeout(t); return viaData(); });
     }).then(function (pdf) {
-      box.innerHTML = ""; N = pdf.numPages; pdfDoc = pdf;
+      box.innerHTML = ""; N = pdf.numPages; pdfDoc = pdf; window.__elPdf = pdf;
       var dpr = Math.min(window.devicePixelRatio || 1, 2);
       function width() { return Math.max(260, box.clientWidth || window.innerWidth - 24); }
       function draw(h) {
@@ -2738,7 +2742,9 @@
         bmb.textContent = (elBmAll()[key] || []).indexOf(cur) >= 0 ? "🔖✓" : "🔖";
       }
       var st = null;
-      window.addEventListener("scroll", function () { upd(); clearTimeout(st); st = setTimeout(function () { elSaveProg(key, curPage, N); elTrack(key, curPage); }, 1200); }, { passive: true });
+      if (window.__elOnScroll) window.removeEventListener("scroll", window.__elOnScroll);
+      window.__elOnScroll = function () { upd(); clearTimeout(st); st = setTimeout(function () { elSaveProg(key, curPage, N); elTrack(key, curPage); }, 1200); };
+      window.addEventListener("scroll", window.__elOnScroll, { passive: true });
       upd();
       // استرجاع آخر صفحة
       var sp = (elProgAll()[key] || {}).page; if (sp > 1) setTimeout(function () { goPage(sp); }, 120);
@@ -3384,7 +3390,7 @@
         dlBusy[book.id + v.id] = true; bar.hidden = false; st.textContent = "جاري التحميل 0%";
         downloadVol(book, v, function (f) { fill.style.width = Math.round(f * 100) + "%"; st.textContent = "جاري التحميل " + Math.round(f * 100) + "%"; })
           .then(function () { state = true; toast("تم التحميل"); })
-          .catch(function () { toast("فشل التحميل — تأكد من الإنترنت وحاول مرة ثانية"); })
+          .catch(function (e) { toast(e && (e.name === "QuotaExceededError" || /quota/i.test(String(e && e.message || e))) ? "المساحة ممتلئة — احذف كتباً منزّلة ثم أعد المحاولة" : "فشل التحميل — تأكد من الإنترنت وحاول مرة ثانية"); })
           .then(function () { delete dlBusy[book.id + v.id]; bar.hidden = true; paint(); });
       };
       list.appendChild(btn);
