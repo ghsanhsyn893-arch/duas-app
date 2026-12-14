@@ -61,6 +61,7 @@
           if (bk.packBase !== undefined && !trustedUrl(bk.packBase)) return false;
           ["author", "desc", "source", "kind"].forEach(function (f) { if (bk[f] !== undefined && !isStr(bk[f], 3000)) bk.__bad = 1; });
           if (bk.__bad) return false;
+          if (bk.kind === "scan" && !Array.isArray(bk.volumes)) return false;
           if (bk.volumes !== undefined) {
             if (!Array.isArray(bk.volumes) || bk.volumes.length > 500) return false;
             for (var v = 0; v < bk.volumes.length; v++) {
@@ -209,7 +210,7 @@
       .replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
       .replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); })
       .replace(/[\u060C\u061B\u061F.,;:!?()\[\]{}"'«»]/g, " ")
-      .replace(/\s+/g, " ")
+      .replace(/\s+/g, " ").trim()
       .toLowerCase();
   }
   // كل الكلمات لازم توجد (بأي ترتيب)
@@ -423,6 +424,7 @@
   }
   function isReader(v) { return v.type === "book" || v.type === "vol"; }
   function goBack() {
+    var bko = document.querySelector(".elwarn[data-bk]"); if (bko) { bko.remove(); return true; }
     if (document.body.classList.contains("np-open")) { closeNP(); return true; }
     if (sheetEl) { closeSheet(); return true; }
     if (stack.length > 1) {
@@ -502,7 +504,7 @@
     }
     tabsEl.hidden = !show;
     document.body.classList.toggle("has-tabs", show);
-    Array.prototype.forEach.call(tabsEl.querySelectorAll(".tab"), function (b) { b.classList.toggle("on", b.dataset.t === v.type); });
+    Array.prototype.forEach.call(tabsEl.querySelectorAll(".tab"), function (b) { b.classList.toggle("on", b.dataset.t === (/^elib/.test(v.type) ? "elib" : v.type)); });
   }
 
 
@@ -1388,14 +1390,14 @@
       } else buzz(15);
       paint();
     };
-    rs.onclick = function () { S.c = 0; S.st = 0; paint(); };
+    rs.onclick = function () { if (S.c > 0 && !confirm("تصفير العداد؟")) return; S.c = 0; S.st = 0; paint(); };
     snd.onclick = function () { vibOn = !vibOn; try { localStorage.setItem("tsvib", vibOn ? "1" : "0"); } catch (e) {} paint(); };
     addb.onclick = function () { form.hidden = !form.hidden; if (!form.hidden) fn.focus(); };
     fs.onclick = function () {
       var n = fn.value.trim(), g = Math.floor(+fg.value || 0);
       if (!n) { toast("اكتب اسم الذكر"); return; }
       if (g < 0 || g > 100000) { toast("العدد غير صالح"); return; }
-      var cu = tsCustom(); cu.push({ n: n, g: g });
+      var cu = tsCustom(); if (cu.length >= 30) { toast("الحد الأقصى 30 ذكراً مخصصاً"); return; } cu.push({ n: n, g: g });
       try { localStorage.setItem("tscustom", JSON.stringify(cu)); } catch (e) {}
       ALL = tsAll(); S.m = ALL.length - 1; S.st = 0; S.c = 0;
       fn.value = ""; fg.value = ""; form.hidden = true;
@@ -2341,7 +2343,8 @@
   }
 
   function elDecode(h) { try { return (new DOMParser().parseFromString(h || "", "text/html").documentElement.textContent || "").replace(/\s+/g, " ").trim(); } catch (e) { return h || ""; } }
-  function elNorm(t) { return String(t || "").replace(/[ً-ْـ]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").trim().toLowerCase(); }
+  function elNorm(t) { return norm(String(t || "")); }
+  function elNormOld(t) { return String(t || "").replace(/[ً-ْـ]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").trim().toLowerCase(); }
   function elRest(q, n) {
     var url = EL_BASE + "/wp-json/wp/v2/book?search=" + encodeURIComponent(q) + "&per_page=20&page=" + n + "&_fields=id,link,title";
     return elGetText(url).then(function (t) {
@@ -2498,6 +2501,7 @@
     function selUpd() {
       if (!v.selMode) { if (selBar) { selBar.remove(); selBar = null; } return; }
       if (!selBar) { selBar = el("div", "elselbar"); document.body.appendChild(selBar); v.selBar = selBar; }
+      try { var gp = document.querySelector(".gplayer"); selBar.style.bottom = (gp && !gp.hidden && gp.offsetHeight ? "calc(160px + env(safe-area-inset-bottom))" : ""); } catch (e) {}
       var ids = Object.keys(v.sel || {}); selBar.innerHTML = "";
       selBar.appendChild(el("span", "elselc", ids.length + " محدد"));
       var bd = el("button", "elbtn", "⬇ تنزيل"), bf = el("button", "elbtn alt", "⭐ مفضلة"), bx = el("button", "elbtn alt", "✖");
@@ -2622,7 +2626,7 @@
     var pdfDoc = null;
     tbtn("✂", function () {
       if (!pdfDoc) return toast("انتظر فتح الكتاب");
-      var pn = curPage, ov = el("div", "elwarn"), bx = el("div", "elwbox");
+      var pn = curPage, ov = el("div", "elwarn"), bx = el("div", "elwbox"); ov.setAttribute("data-bk", "1");
       bx.appendChild(el("div", "elwt", "✂ اقتباس من الصفحة " + pn));
       var ta = el("textarea", "elqta"); ta.placeholder = "حدّد الجزء الذي تريد حفظه من نص الصفحة، أو اكتب الاقتباس…"; ta.rows = 8;
       var nt = el("input", "search"); nt.placeholder = "ملاحظتك (اختياري)"; nt.style.margin = "8px 0";
@@ -2641,7 +2645,7 @@
     });
     tbtn("🔎", function () {
       if (!pdfDoc) return toast("انتظر فتح الكتاب");
-      var ov = el("div", "elwarn"), bx = el("div", "elwbox");
+      var ov = el("div", "elwarn"), bx = el("div", "elwbox"); ov.setAttribute("data-bk", "1");
       bx.appendChild(el("div", "elwt", "🔎 بحث داخل الكتاب"));
       var qi = el("input", "search"); qi.type = "search"; qi.placeholder = "اكتب كلمة…"; qi.style.margin = "10px 0";
       var out = el("div", "elsres"), cl = el("button", "elbtn", "إغلاق"); cl.style.cssText = "width:100%;margin-top:10px"; cl.onclick = function () { stop = true; ov.remove(); };
@@ -2660,7 +2664,7 @@
             if (at >= 0) {
               if (!found) out.innerHTML = "";
               found++; var raw = txt.replace(/\s+/g, " ");
-              var r = el("button", "elsr", "ص " + i + " — …" + raw.slice(Math.max(0, at - 25), at + 45) + "…");
+              var r = el("button", "elsr", "ص " + i + " — …" + n.slice(Math.max(0, at - 25), at + 45) + "…");
               r.onclick = function () { stop = true; ov.remove(); goPage(i); };
               out.appendChild(r);
             }
