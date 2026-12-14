@@ -364,7 +364,7 @@
 
   /* ---------------- النسخ الاحتياطي ---------------- */
   // يُنسخ تقدّمك وإعداداتك فقط (لا مفاتيح ولا كلمات سر ولا ذاكرة مؤقتة)
-  var BK_OK = /^(cfg|favs|hifz|tasbih|tsvib|hijriAdj|pins|lastrec|scanzoom|reads|lastItem|mine|tscustom|splitMode|splitLast|pos:.+|bm:.+)$/;
+  var BK_OK = /^(cfg|favs|hifz|tasbih|tsvib|hijriAdj|pins|lastrec|scanzoom|reads|lastItem|mine|tscustom|splitMode|splitLast|elFav|elProg|elBm|elFlag|elHist|elRead|elQuotes|elStat|elGoal|elLst|pos:.+|bm:.+)$/;
   function backupText() {
     var d = {};
     try {
@@ -781,7 +781,7 @@
     var thumb = el("img", "gp-img"); thumb.alt = ""; coverSrc(thumb, "quran");
     PL.t = el("div", "gp-t");
     var prog = el("i", "gp-prog"); var pbox = el("span", "gp-pb"); pbox.appendChild(prog);
-    var pp = el("button", "gp-b", "▶"), x = el("button", "gp-b gp-x", "✕");
+    var pp = el("button", "gp-b", "▶"), x = el("button", "gp-b gp-x", "✕"); pp.setAttribute("aria-label", "تشغيل أو إيقاف مؤقت"); x.setAttribute("aria-label", "إغلاق المشغّل");
     pp.onclick = function (e) { e.stopPropagation(); if (a.paused) a.play(); else a.pause(); };
     x.onclick = function (e) { e.stopPropagation(); a.pause(); aposSave(true); PL.rk = null; a.removeAttribute("src"); a.load(); bar.hidden = true; nativeHold(false); nativeMedia(); closeNP(); };
     bar.onclick = function () { openNP(); };
@@ -1450,7 +1450,8 @@
         m.push({ id: Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), title: t, text: body, t: Date.now() });
       }
       setMine(m); syncMine(); buildIndex();
-      if (!mineFail) toast("تم الحفظ");
+      if (mineFail) return;
+      toast("تم الحفظ");
       stack.pop(); render(); window.scrollTo(0, 0);
     };
     var wrap = el("div", "reader-tools"); wrap.appendChild(sv); viewEl.appendChild(wrap);
@@ -2232,6 +2233,7 @@
   }
   function elRestore() {
     var t = prompt("الصق نص النسخة الاحتياطية هنا:"); if (!t) return;
+    if (!confirm("سيتم استبدال مفضلتك وعلاماتك وتقدّمك الحالي بالنسخة الملصوقة. متابعة؟")) return;
     try {
       var o = JSON.parse(t);
       if (o.fav) elJS("elFav", o.fav); if (o.prog) elJS("elProg", o.prog); if (o.bm) elJS("elBm", o.bm);
@@ -2273,12 +2275,16 @@
     var it = null; for (var i = 0; i < elQ.length; i++) if (elQ[i].state === "wait") { it = elQ[i]; break; }
     if (!it) return;
     elQRun = true; it.state = "run"; elQEmit(it);
+    var fin = false, wd = null, last = Date.now();
+    function wdTick() { if (fin) return; if (Date.now() - last > 150000) { fin = true; it.state = "err"; elQRun = false; elQEmit(it); elNotify("تعذّر التنزيل", it.b.t); elQPump(); return; } wd = setTimeout(wdTick, 10000); }
+    wd = setTimeout(wdTick, 10000);
     elDownload(it.b, it.part, function (ok) {
+      if (fin) return; fin = true; clearTimeout(wd);
       it.state = ok ? "done" : "err"; elQRun = false; elQEmit(it);
       var nm = it.b.t + (it.part.label ? " — " + it.part.label : "");
       if (ok) elNotify("اكتمل التنزيل ✓", nm); else elNotify("تعذّر التنزيل", nm);
       elQPump();
-    }, function (g, t) { it.got = g; it.total = t; elQEmit(it); });
+    }, function (g, t) { last = Date.now(); it.got = g; it.total = t; elQEmit(it); });
   }
   // بطاقة تقدم: غلاف + عنوان + "جاري التحميل %" + شريط
   function elBindProg(box, it, onEnd) {
