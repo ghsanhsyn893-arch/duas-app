@@ -5,6 +5,9 @@ on:
   push:
     branches: [ main, master ]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -29,6 +32,7 @@ jobs:
           mkdir -p www assets
           cp index.html style.css app.js data.js www/
           cp -r pdfjs www/
+          sed -i "s/__BUILD__/${{ github.run_number }}/" www/app.js
           cp icon-only.png assets/ || true
 
       - name: Install dependencies
@@ -58,3 +62,10 @@ jobs:
         with:
           name: duas-app-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish APK as release (for in-app update)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk duas-app.apk
+          gh release delete latest-apk --cleanup-tag -y || true
+          gh release create latest-apk duas-app.apk --title "build ${{ github.run_number }}" --notes "build:${{ github.run_number }}" --latest

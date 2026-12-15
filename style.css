@@ -768,3 +768,4 @@ button{touch-action:manipulation}
 .elcont{background:linear-gradient(135deg,rgba(201,162,39,.28),rgba(31,122,77,.18));border:1px solid rgba(201,162,39,.7);border-radius:22px;padding:12px;box-shadow:0 8px 22px rgba(0,0,0,.14);color:var(--ink)}
 .elshelf:last-of-type{margin-bottom:120px}
 :root[data-theme="dark"] .elshelf{background:color-mix(in srgb,var(--card) 82%,transparent)}
+.updinfo{font-weight:700;margin:4px 0}.updmsg{margin:8px 0;line-height:1.8;font-size:14px}.updbtn{width:100%;min-height:48px;margin-top:6px}

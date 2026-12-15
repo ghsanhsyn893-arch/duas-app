@@ -1,6 +1,8 @@
 (function () {
   "use strict";
 
+  var APP_BUILD = "__BUILD__";
+  var REL_API = "https://api.github.com/repos/ghsanhsyn893-arch/duas-app/releases/latest";
   var REMOTE_URL = "https://raw.githubusercontent.com/ghsanhsyn893-arch/duas-app/main/data.json";
   var DATA = window.DATA;
   var ITEMS = DATA.items;
@@ -3695,8 +3697,48 @@
     return t;
   }
 
+  // ===== تحديث التطبيق عبر GitHub =====
+  var updInfo = null;
+  function myBuild() { var n = parseInt(APP_BUILD, 10); return isNaN(n) ? 0 : n; }
+  function checkAppUpdate(cb) {
+    var ctrl = window.AbortController ? new AbortController() : null, tm = setTimeout(function () { if (ctrl) ctrl.abort(); }, 12000);
+    fetch(REL_API, { cache: "no-cache", headers: { Accept: "application/vnd.github+json" }, signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
+      .then(function (j) {
+        clearTimeout(tm);
+        var m = /build:(\d+)/.exec((j && j.body) || "") || /(\d+)/.exec((j && j.name) || ""), n = m ? parseInt(m[1], 10) : 0;
+        var a = (j.assets || []).filter(function (x) { return /\.apk$/i.test(x.name); })[0];
+        if (!n || !a) throw new Error("fmt");
+        updInfo = { n: n, url: a.browser_download_url, size: a.size || 0, newer: n > myBuild() };
+        cb(updInfo);
+      }).catch(function () { clearTimeout(tm); cb(null); });
+  }
+  function openApkUrl(u) {
+    try { if (window.open(u, "_system")) return; } catch (e) {}
+    try { window.location.href = u; } catch (e2) {}
+  }
+  function updCard() {
+    var c = el("section", "card");
+    c.appendChild(el("h3", null, "📲 تحديث التطبيق"));
+    var info = el("div", "updinfo", "إصدارك الحالي: " + (myBuild() ? "build " + myBuild() : "نسخة تجريبية"));
+    var btn = el("button", "chip hf-yes updbtn", "🔄 تحقق من وجود تحديث");
+    var msg = el("div", "updmsg");
+    function show(u) {
+      msg.textContent = "";
+      if (!u) { msg.textContent = "تعذّر الاتصال. تأكد من الإنترنت وحاول مرة ثانية."; btn.textContent = "🔄 إعادة المحاولة"; btn.onclick = run; return; }
+      if (!u.newer) { msg.textContent = "✅ أنت على آخر إصدار (build " + u.n + ")."; btn.textContent = "🔄 تحقق مرة ثانية"; btn.onclick = run; return; }
+      msg.textContent = "🆕 يتوفر إصدار أحدث: build " + u.n + (u.size ? " — " + Math.round(u.size / 1048576) + " ميغابايت" : "") + ". بعد التحميل افتح الملف واضغط «تثبيت»، وبياناتك تبقى محفوظة.";
+      btn.textContent = "⬇ تحميل التحديث وتثبيته"; btn.onclick = function () { openApkUrl(u.url); };
+    }
+    function run() { btn.textContent = "جارٍ التحقق…"; btn.onclick = null; checkAppUpdate(show); }
+    btn.onclick = run;
+    c.appendChild(info); c.appendChild(msg); c.appendChild(btn);
+    if (updInfo) show(updInfo);
+    return c;
+  }
   function renderSettings() {
     titleEl.textContent = "الإعدادات";
+    viewEl.appendChild(updCard());
 
     var rem = el("section", "card");
     rem.appendChild(el("h3", null, "🔔 التذكيرات"));
@@ -4026,6 +4068,7 @@
   render();
   setupNative();
   checkUpdate(false);
+  setTimeout(function () { if (!myBuild()) return; checkAppUpdate(function (u) { if (u && u.newer) toast("🆕 يتوفر تحديث للتطبيق — من الإعدادات ← تحديث التطبيق"); }); }, 6000);
   setTimeout(prefetchCovers, 2500);
   window.addEventListener("online", function () { setTimeout(prefetchCovers, 1000); });
 })();
