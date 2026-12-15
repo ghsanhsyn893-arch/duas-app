@@ -4393,6 +4393,10 @@
     about.appendChild(el("p", "note",
       "الكتب المصوّرة في المكتبة محفوظة حقوق طباعتها لدور النشر وأصحابها، وهي للقراءة الشخصية فقط، " +
       "ولا يجوز نشرها أو توزيعها. وإن كنتَ صاحب حقٍّ وتودّ حذف كتابك فسنحذفه فوراً."));
+    var hb2 = el("button", "chip", "⚙ تخصيص الصفحة الرئيسية"); hb2.onclick = function () { go({ type: "homeCfg" }); };
+    var sb2 = el("button", "chip", "📤 شارك التطبيق مع غيرك"); sb2.style.marginRight = "8px";
+    sb2.onclick = function () { elShareText("تطبيق «أدعية وزيارات» — أدعية وزيارات وأحاديث بمصادرها الشيعية، مجاني وبدون إعلانات.\nhttps://github.com/ghsanhsyn893-arch/duas-app/releases/latest"); };
+    var ab2 = el("div"); ab2.style.marginTop = "10px"; ab2.appendChild(hb2); ab2.appendChild(sb2); about.appendChild(ab2);
     viewEl.appendChild(about);
   }
 
