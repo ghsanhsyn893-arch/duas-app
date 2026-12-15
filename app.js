@@ -424,7 +424,7 @@
   }
   function isReader(v) { return v.type === "book" || v.type === "vol"; }
   function goBack() {
-    var bko = document.querySelector(".elwarn[data-bk]"); if (bko) { bko.remove(); return true; }
+    var bko = document.querySelector(".elwarn[data-bk],.elsheetov[data-bk]"); if (bko) { bko.remove(); return true; }
     if (document.body.classList.contains("np-open")) { closeNP(); return true; }
     if (sheetEl) { closeSheet(); return true; }
     if (stack.length > 1) {
@@ -2431,28 +2431,41 @@
     elApplyGlass();
     titleEl.textContent = "المكتبة الإلكترونية";
     viewEl.innerHTML = "";
-    viewEl.appendChild(elHero());
+    var top = el("div", "eltop"), tt = el("div", "eltt");
+    tt.appendChild(el("div", "eltt1", "📚 المكتبة الإلكترونية")); tt.appendChild(el("div", "eltt2", "كتب شيعية من شبكة الفكر"));
+    var mb = el("button", "eltmore", "⋯"); mb.setAttribute("aria-label", "المزيد");
+    top.appendChild(tt); top.appendChild(mb); viewEl.appendChild(top);
     var note = el("div", "elnote", "⚠️ تنبيه: كتب هذا القسم من موقع خارجي (شبكة الفكر) وليست من اختيار المطوّر، وقد يكون بعضها ضعيفاً أو غير صحيح. المطوّر غير مسؤول عن محتواها — راجع العلماء والمصادر المعتمدة.");
+    note.className += " clamp"; note.onclick = function () { note.classList.toggle("clamp"); };
     viewEl.appendChild(note);
     if (!elGate(v)) { viewEl.innerHTML = ""; viewEl.appendChild(elHero()); return; }
     var offShown = false;
     if (navigator.onLine === false) { viewEl.appendChild(el("div", "eloffn", "📴 لا يوجد اتصال بالإنترنت — يمكنك قراءة كتبك المنزّلة")); elOffBlock(viewEl); offShown = true; }
     var sb = el("div", "elsearch"), inp = el("input"), sbtn = el("button", "elsbtn", "بحث");
-    inp.type = "search"; inp.placeholder = "ابحث عن كتاب…"; inp.value = v.q || ""; inp.setAttribute("enterkeyhint", "search");
+    inp.type = "search"; inp.placeholder = "🔍  ابحث عن كتاب أو مؤلف…"; inp.value = v.q || ""; inp.setAttribute("enterkeyhint", "search");
     sb.appendChild(inp); sb.appendChild(sbtn); viewEl.appendChild(sb);
-    var bar = el("div", "elbar"), dls = elDls(), nd = Object.keys(dls).length, nf = Object.keys(elFavs()).length;
-    var b1 = el("button", "chip elchip", "📥 تنزيلاتي (" + nd + ")"); b1.onclick = function () { go({ type: "elibDl" }); };
-    var b2 = el("button", "chip elchip", "⭐ المفضلة (" + nf + ")"); b2.onclick = function () { go({ type: "elibFav" }); };
-    var b3 = el("button", "chip elchip", "📂 قوائمي"); b3.onclick = function () { go({ type: "elibLists", tab: "reading" }); };
-    var b5 = el("button", "chip elchip", "💬 اقتباساتي (" + elQuotesAll().length + ")"); b5.onclick = function () { go({ type: "elibQuotes" }); };
-    var b6 = el("button", "chip elchip", "📊 إحصائياتي"); b6.onclick = function () { go({ type: "elibStats" }); };
-    var b7 = el("button", "chip elchip" + (v.selMode ? " on" : ""), v.selMode ? "✖ إلغاء التحديد" : "☑ تحديد وتنزيل"); b7.onclick = function () { v.selMode = !v.selMode; v.sel = {}; render(); };
-    bar.appendChild(b1); bar.appendChild(b2); bar.appendChild(b3); bar.appendChild(b5); bar.appendChild(b6); bar.appendChild(b7);
-    var gl = el("button", "chip elchip", elJ("elGlass", false) ? "💧 زجاج سائل: يعمل" : "💧 زجاج سائل: متوقف");
-    gl.onclick = function () { var on = !elJ("elGlass", false); elJS("elGlass", on); elApplyGlass(); gl.textContent = on ? "💧 زجاج سائل: يعمل" : "💧 زجاج سائل: متوقف"; toast(on ? "تم تشغيل الزجاج السائل" : "تم إيقافه"); };
-    bar.appendChild(gl);
-    if (elQCount()) { var b4 = el("button", "chip elchip", "⏳ قائمة التنزيل (" + elQCount() + ")"); b4.onclick = function () { go({ type: "elibQ" }); }; bar.appendChild(b4); }
+    var bar = el("div", "eltiles"), dls = elDls(), nd = Object.keys(dls).length, nf = Object.keys(elFavs()).length;
+    function tile(ic, lb, n, fn) { var t = el("button", "eltile"); t.appendChild(el("span", "ti", ic)); t.appendChild(el("span", "tl", lb)); if (n !== "") t.appendChild(el("span", "tn", String(n))); t.onclick = fn; bar.appendChild(t); }
+    tile("📥", "تنزيلاتي", nd, function () { go({ type: "elibDl" }); });
+    tile("⭐", "مفضلتي", nf, function () { go({ type: "elibFav" }); });
+    tile("📂", "قوائمي", "", function () { go({ type: "elibLists", tab: "reading" }); });
+    tile("💬", "اقتباساتي", elQuotesAll().length, function () { go({ type: "elibQuotes" }); });
+    tile("📊", "إحصائياتي", "", function () { go({ type: "elibStats" }); });
+    if (elQCount()) tile("⏳", "قائمة التنزيل", elQCount(), function () { go({ type: "elibQ" }); });
     viewEl.appendChild(bar);
+    mb.onclick = function () {
+      var ov = el("div", "elsheetov"), sh = el("div", "elsheet"); ov.setAttribute("data-bk", "1");
+      function close() { ov.remove(); }
+      ov.onclick = function (e) { if (e.target === ov) close(); };
+      sh.appendChild(el("div", "elsheeth", "خيارات المكتبة"));
+      var on = elJ("elGlass", false);
+      var r1 = el("button", "elsrow", v.selMode ? "✖ إلغاء وضع التحديد" : "☑ تحديد عدة كتب وتنزيلها"); r1.onclick = function () { close(); v.selMode = !v.selMode; v.sel = {}; render(); };
+      var r2 = el("button", "elsrow", on ? "💧 إيقاف الزجاج السائل" : "💧 تشغيل الزجاج السائل"); r2.onclick = function () { elJS("elGlass", !on); elApplyGlass(); close(); toast(!on ? "تم تشغيل الزجاج السائل" : "تم إيقافه"); };
+      var r3 = el("button", "elsrow", "💾 نسخ احتياطي واسترجاع (من تنزيلاتي)"); r3.onclick = function () { close(); go({ type: "elibDl" }); };
+      var r4 = el("button", "elsrow alt", "إغلاق"); r4.onclick = close;
+      [r1, r2, r3, r4].forEach(function (x) { sh.appendChild(x); });
+      ov.appendChild(sh); document.body.appendChild(ov);
+    };
     elQ.forEach(function (qi) { if (qi.state === "wait" || qi.state === "run") { var qb = el("div", "elpb"); qb.style.flexDirection = "column"; elBindProg(qb, qi, function () { render(); }); viewEl.appendChild(qb); } });
     var tp = el("div", "elbar eltopics");
     [["الكل", ""], ["عقائد", "عقائد"], ["تفسير", "تفسير"], ["فقه", "فقه"], ["سيرة", "سيرة"], ["تاريخ", "تاريخ"], ["أخلاق", "أخلاق"], ["أدعية", "دعاء"], ["حديث", "حديث"], ["رجال", "رجال"], ["أصول", "اصول"], ["لغة", "لغة"]].forEach(function (t) {
