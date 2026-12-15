@@ -1568,54 +1568,37 @@
         box.appendChild(dc);
       }
       box.appendChild(el("div", "sec", "الأقسام"));
-      var grid = el("div", "shelf");
-      var tools = el("div", "shelf");
+      var grid = el("div", "hlist");
       CATS.forEach(function (c) {
         if (c.parent) return;
-        var b = el("button", "cat");
-        b.appendChild(el("span", "ic", c.icon));
-        b.appendChild(el("span", "nm", c.name));
-        b.appendChild(el("span", "ct", (c.keys.length + CATS.reduce(function (n, x) { return n + (x.parent === c.id ? x.keys.length : 0); }, 0)) + " عنوان"));
+        var n = c.keys.length + CATS.reduce(function (m, x) { return m + (x.parent === c.id ? x.keys.length : 0); }, 0);
+        var b = el("button", "hcard");
+        b.appendChild(el("span", "hbadge", c.icon));
+        var tx = el("span", "htx");
+        tx.appendChild(el("span", "hnm", c.name));
+        tx.appendChild(el("span", "hct", n + " عنوان"));
+        b.appendChild(tx);
+        b.appendChild(el("span", "hchev", "‹"));
         b.onclick = function () { go({ type: "cat", id: c.id }); };
         grid.appendChild(b);
       });
-      var tb = el("button", "cat sm");
-      tb.appendChild(el("span", "ic", "📿"));
-      tb.appendChild(el("span", "nm", "المسبحة"));
-      tb.appendChild(el("span", "ct", "عدّاد التسبيح"));
-      tb.onclick = function () { go({ type: "tasbih" }); };
-      tools.appendChild(tb);
-      if (BOOKS.length) {
-        var lb = el("button", "cat wide");
-        lb.appendChild(el("span", "ic", "📚"));
-        lb.appendChild(el("span", "nm", "المكتبة"));
-        lb.appendChild(el("span", "ct", BOOKS.length + " كتاب"));
-        lb.onclick = function () { go({ type: "lib" }); };
-      }
-      var hb = el("button", "cat sm");
-      hb.appendChild(el("span", "ic", "🕋"));
-      hb.appendChild(el("span", "nm", "حفظ القرآن"));
-      hb.appendChild(el("span", "ct", "جدولك الخاص"));
-      hb.onclick = function () { go({ type: "hifz" }); };
-      tools.appendChild(hb);
-      var cb = el("button", "cat sm");
-      cb.appendChild(el("span", "ic", "📅"));
-      cb.appendChild(el("span", "nm", "التقويم والمناسبات"));
-      cb.appendChild(el("span", "ct", "هجري"));
-      cb.onclick = function () { go({ type: "cal" }); };
-      tools.appendChild(cb);
-      var ab = el("button", "cat wide");
-      ab.appendChild(el("span", "ic", "🎧"));
-      ab.appendChild(el("span", "nm", "الاستماع"));
-      ab.appendChild(el("span", "ct", "قرآن ولطميات"));
-      ab.onclick = function () { go({ type: "listen" }); };
-      var fb = el("button", "cat wide fav");
-      fb.appendChild(el("span", "ic", "⭐"));
-      fb.appendChild(el("span", "nm", "المفضلة"));
-      fb.appendChild(el("span", "ct", favCount() ? favCount() + " عنصر" : "كتبك وأدعيتك المحفوظة"));
-      fb.onclick = function () { go({ type: "favs" }); };
       box.appendChild(grid);
       box.appendChild(el("div", "sec", "أدوات"));
+      var tools = el("div", "hgrid");
+      function tile(ic, nm, ct, fn) {
+        var t = el("button", "htile");
+        t.appendChild(el("span", "hbadge", ic));
+        t.appendChild(el("span", "hnm", nm));
+        t.appendChild(el("span", "hct", ct));
+        t.onclick = fn;
+        tools.appendChild(t);
+      }
+      tile("📿", "المسبحة", "عدّاد التسبيح", function () { go({ type: "tasbih" }); });
+      tile("🕋", "حفظ القرآن", "جدولك الخاص", function () { go({ type: "hifz" }); });
+      tile("📅", "التقويم", "هجري ومناسبات", function () { go({ type: "cal" }); });
+      tile("🎧", "الاستماع", "قرآن ولطميات", function () { go({ type: "listen" }); });
+      tile("⭐", "المفضلة", favCount() ? favCount() + " عنصر" : "محفوظاتك", function () { go({ type: "favs" }); });
+      if (BOOKS.length) tile("📚", "المكتبة", BOOKS.length + " كتاب", function () { go({ type: "lib" }); });
       box.appendChild(tools);
     }
     search.addEventListener("input", function () { query = search.value; draw(); });

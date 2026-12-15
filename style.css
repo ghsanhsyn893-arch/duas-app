@@ -770,3 +770,26 @@ button{touch-action:manipulation}
 :root[data-theme="dark"] .elshelf{background:color-mix(in srgb,var(--card) 82%,transparent)}
 .updinfo{font-weight:700;margin:4px 0}.updmsg{margin:8px 0;line-height:1.8;font-size:14px}.updbtn{width:100%;min-height:48px;margin-top:6px}
 /* update-test */
+
+/* home redesign */
+.bigh{font-size:30px;margin-top:4px}
+.hlist{display:flex;flex-direction:column;gap:10px}
+.hcard{display:flex;align-items:center;gap:14px;width:100%;text-align:right;padding:12px 14px;border-radius:22px;
+  border:1px solid #d6e8dd;background:linear-gradient(135deg,#fff,#eef8f2);color:var(--ink);font:inherit;
+  box-shadow:0 2px 10px rgba(11,59,44,.07);min-height:68px}
+.hcard:active,.htile:active{transform:scale(.98)}
+.hbadge{flex:none;width:50px;height:50px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:25px;background:#dff1e6;box-shadow:inset 0 0 0 1px #b9dcc7}
+.htx{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.hnm{font-size:17px;font-weight:800;color:var(--brand);display:block}
+.hct{font-size:13px;color:var(--muted);display:block}
+.hchev{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:#e3f3ea;color:var(--gold);font-size:20px;font-weight:700}
+.hgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.htile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;border-radius:22px;text-align:right;
+  border:1px solid #d6e8dd;background:linear-gradient(160deg,#fff,#eef8f2);font:inherit;box-shadow:0 2px 10px rgba(11,59,44,.07)}
+.htile .hbadge{width:44px;height:44px;font-size:22px;margin-bottom:4px}
+:root[data-theme="dark"] .hcard,:root[data-theme="dark"] .htile{background:linear-gradient(135deg,#16231d,#112019);border-color:#27392f;box-shadow:none}
+:root[data-theme="dark"] .hbadge,:root[data-theme="dark"] .hchev{background:#1f3329;box-shadow:inset 0 0 0 1px #2d473a}
+:root[data-theme="dark"] .hnm{color:var(--ink)}
+:root[data-glass] .hcard,:root[data-glass] .htile{backdrop-filter:blur(10px)}
