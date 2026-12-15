@@ -3703,14 +3703,14 @@
   function updCard() {
     var c = el("section", "card");
     c.appendChild(el("h3", null, "📲 تحديث التطبيق"));
-    var info = el("div", "updinfo", "إصدارك الحالي: " + (myBuild() ? "build " + myBuild() : "نسخة تجريبية"));
+    var info = el("div", "updinfo", "الإصدار الحالي: " + (myBuild() ? myBuild() : "تجريبي"));
     var btn = el("button", "chip hf-yes updbtn", "🔄 تحقق من وجود تحديث");
     var msg = el("div", "updmsg");
     function show(u) {
       msg.textContent = "";
       if (!u) { msg.textContent = "تعذّر الاتصال. تأكد من الإنترنت وحاول مرة ثانية."; btn.textContent = "🔄 إعادة المحاولة"; btn.onclick = run; return; }
-      if (!u.newer) { msg.textContent = "✅ أنت على آخر إصدار (build " + u.n + ")."; btn.textContent = "🔄 تحقق مرة ثانية"; btn.onclick = run; return; }
-      msg.textContent = "🆕 يتوفر إصدار أحدث: build " + u.n + (u.size ? " — " + Math.round(u.size / 1048576) + " ميغابايت" : "") + ". بعد التحميل افتح الملف واضغط «تثبيت»، وبياناتك تبقى محفوظة.";
+      if (!u.newer) { msg.textContent = "✅ أنت على آخر إصدار (" + u.n + ")."; btn.textContent = "🔄 تحقق مرة ثانية"; btn.onclick = run; return; }
+      msg.textContent = "🆕 يتوفر إصدار أحدث: " + u.n + (u.size ? "\nحجم التحديث: " + Math.round(u.size / 1048576) + " ميغابايت" : "") + "\nبعد التحميل افتح الملف واضغط «تثبيت»، وبياناتك تبقى محفوظة.";
       btn.textContent = "⬇ تحميل التحديث وتثبيته"; btn.onclick = function () { openApkUrl(u.url); };
     }
     function run() { btn.textContent = "جارٍ التحقق…"; btn.onclick = null; checkAppUpdate(show); }
