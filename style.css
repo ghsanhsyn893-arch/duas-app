@@ -909,3 +909,12 @@ button{touch-action:manipulation}
 .pri{font-size:22px}.prn{flex:1;font-size:16px;font-weight:700}.prt{font-size:18px;font-weight:800;color:var(--brand);direction:rtl}
 .prq{text-align:center}.prar{font-size:64px;color:var(--gold);line-height:1;margin:12px auto;transition:transform .2s;display:inline-block}
 :root[data-theme="dark"] .prr{border-color:#27392f}:root[data-theme="dark"] .prr.nx{background:#1f3329}:root[data-theme="dark"] .prt{color:#f3e2b3}
+
+/* reader modes + highlights */
+.elpage{position:relative}
+.elhl{position:absolute;mix-blend-mode:multiply;opacity:.5;border-radius:3px;z-index:3}
+.elhl.hn{opacity:.62;outline:1px solid rgba(0,0,0,.35)}.elhl.pv{pointer-events:none}
+.hlmode .elpage{cursor:crosshair}
+.elpdf.mint{background:#d5e9dc}.elpdf.mint .elpage{background:#e3f1e8}.elpdf.mint canvas{filter:sepia(.15) hue-rotate(50deg) saturate(.8) brightness(.97)}
+.elpdf.gray{background:#cfd3d6}.elpdf.gray .elpage{background:#e4e6e8}.elpdf.gray canvas{filter:grayscale(1) contrast(.95) brightness(.96)}
+.elpdf.amber{background:#1a1208}.elpdf.amber .elpage{background:#120c04}.elpdf.amber canvas{filter:invert(1) hue-rotate(180deg) sepia(.6) brightness(.8)}

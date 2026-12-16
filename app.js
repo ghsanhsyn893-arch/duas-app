@@ -366,7 +366,7 @@
 
   /* ---------------- النسخ الاحتياطي ---------------- */
   // يُنسخ تقدّمك وإعداداتك فقط (لا مفاتيح ولا كلمات سر ولا ذاكرة مؤقتة)
-  var BK_OK = /^(cfg|favs|hifz|tasbih|tsvib|hijriAdj|pins|lastrec|scanzoom|reads|lastItem|mine|tscustom|splitMode|splitLast|elFav|elProg|elBm|elFlag|elHist|elRead|elQuotes|elStat|elGoal|elLst|ibList|ibLog|rjS|prCity|elNotes|elGrp|elLog|elTm|homeCfg|elMode|elGlass|pos:.+|bm:.+)$/;
+  var BK_OK = /^(cfg|favs|hifz|tasbih|tsvib|hijriAdj|pins|lastrec|scanzoom|reads|lastItem|mine|tscustom|splitMode|splitLast|elFav|elProg|elBm|elFlag|elHist|elRead|elQuotes|elStat|elGoal|elLst|ibList|ibLog|rjS|prCity|elHl|elHlC|elHlT|elNotes|elGrp|elLog|elTm|homeCfg|elMode|elGlass|pos:.+|bm:.+)$/;
   function backupText() {
     var d = {};
     try {
@@ -2251,7 +2251,7 @@
     return box;
   }
   function elBackup() {
-    var o = { fav: elFavs(), prog: elProgAll(), bm: elBmAll(), flag: elFlags(), hist: elHist(), read: elJ("elRead", {}), quotes: elJ("elQuotes", []), stat: elJ("elStat", {}), goal: elJ("elGoal", 10), notes: elNotesAll(), grp: qGroups(), log: elJ("elLog", {}), tm: elJ("elTm", {}) };
+    var o = { fav: elFavs(), prog: elProgAll(), bm: elBmAll(), flag: elFlags(), hist: elHist(), read: elJ("elRead", {}), quotes: elJ("elQuotes", []), stat: elJ("elStat", {}), goal: elJ("elGoal", 10), hl: elJ("elHl", {}), notes: elNotesAll(), grp: qGroups(), log: elJ("elLog", {}), tm: elJ("elTm", {}) };
     var txt = JSON.stringify(o);
     try { if (navigator.clipboard) navigator.clipboard.writeText(txt); } catch (e) {}
     var P = elCap();
@@ -2265,7 +2265,7 @@
     try {
       var o = JSON.parse(t);
       if (o.fav) elJS("elFav", o.fav); if (o.prog) elJS("elProg", o.prog); if (o.bm) elJS("elBm", o.bm);
-      if (o.notes) elJS("elNotes", o.notes); if (o.grp) elJS("elGrp", o.grp); if (o.log) elJS("elLog", o.log); if (o.tm) elJS("elTm", o.tm);
+      if (o.hl) elJS("elHl", o.hl); if (o.notes) elJS("elNotes", o.notes); if (o.grp) elJS("elGrp", o.grp); if (o.log) elJS("elLog", o.log); if (o.tm) elJS("elTm", o.tm);
       if (o.quotes) elJS("elQuotes", o.quotes); if (o.stat) elJS("elStat", o.stat); if (o.goal) elJS("elGoal", o.goal);
       if (o.flag) elJS("elFlag", o.flag); if (o.hist) elJS("elHist", o.hist); if (o.read) elJS("elRead", o.read);
       toast("تم الاسترجاع ✓");
@@ -2670,9 +2670,75 @@
       var cl = el("button", "elbtn", "تم"); cl.style.width = "100%"; cl.onclick = function () { ov.remove(); };
       bx.appendChild(rg); bx.appendChild(cl); ov.appendChild(bx); document.body.appendChild(ov);
     });
-    var mode = elJ("elMode", night ? 2 : 0);
-    function applyMode() { box.className = "elpdf" + (mode === 2 ? " night" : mode === 1 ? " sepia" : ""); }
-    tbtn("🌙", function () { mode = (mode + 1) % 3; elJS("elMode", mode); applyMode(); toast(["نهاري", "ورقي (مريح للعين)", "ليلي"][mode]); });
+    var mode = elJ("elMode", night ? 2 : 0), MODES = [["", "نهاري"], [" sepia", "ورقي (مريح للعين)"], [" night", "ليلي"], [" mint", "أخضر هادئ"], [" gray", "رمادي"], [" amber", "ليلي دافئ"]];
+    if (typeof mode !== "number" || mode < 0 || mode >= MODES.length) mode = 0;
+    function applyMode() { box.className = "elpdf" + MODES[mode][0]; }
+    tbtn("🎨", function () {
+      var d2 = dlgBox("🎨 لون الصفحة والراحة"), bx2 = d2.bx;
+      chipSet(bx2, MODES.map(function (m, i) { return [i, m[1]]; }), false, [mode], function (sel) { mode = sel[0]; elJS("elMode", mode); applyMode(); });
+      bx2.appendChild(el("div", "v2lbl", "السطوع"));
+      var rg = el("input"); rg.type = "range"; rg.min = 30; rg.max = 100; rg.value = elJ("elBright", 100); rg.style.width = "100%"; rg.oninput = function () { elJS("elBright", +rg.value); applyBright(); }; bx2.appendChild(rg);
+      bx2.appendChild(el("div", "v2n", "الكتب هنا مصوّرة كصفحات، فحجم الخط يتحكم به التكبير (＋ －) أو القرص بإصبعين."));
+      var ok = el("button", "elbtn", "تم"); ok.style.cssText = "width:100%;margin-top:10px"; ok.onclick = function () { d2.ov.remove(); }; bx2.appendChild(ok);
+    });
+    // ----- تظليل بالألوان مع ملاحظات -----
+    var HLC = [["#ffe135", "أصفر"], ["#5be38c", "أخضر"], ["#ff8fb8", "وردي"], ["#58c4ff", "أزرق"]], HLT = [["0.018", "رفيع"], ["0.027", "وسط"], ["0.045", "سميك"]];
+    var hlOn = false, hlCol = elJ("elHlC", 0), hlThk = elJ("elHlT", 1);
+    function hlAll() { return elJ("elHl", {}); }
+    function hlOf() { return hlAll()[key] || []; }
+    function hlSave(l) { var a = hlAll(); a[key] = l; elJS("elHl", a); }
+    function hlPaint(h) {
+      [].slice.call(h.el.querySelectorAll(".elhl")).forEach(function (x) { x.remove(); });
+      hlOf().forEach(function (r) {
+        if (r.p !== h.n) return;
+        var o = el("div", "elhl" + (r.n ? " hn" : "")); o.style.cssText = "left:" + r.x * 100 + "%;top:" + r.y * 100 + "%;width:" + r.w * 100 + "%;height:" + r.h * 100 + "%;background:" + r.c;
+        o.onclick = function (e) { if (hlOn) return; e.stopPropagation(); hlEdit(r, h); };
+        h.el.appendChild(o);
+      });
+    }
+    function hlEdit(r, h) {
+      var d3 = dlgBox("🖍 تظليل — ص " + r.p), bx3 = d3.bx, ta2 = el("textarea", "elqta"); ta2.rows = 4; ta2.placeholder = "ملاحظتك على هذا التظليل…"; ta2.value = r.n || ""; bx3.appendChild(ta2);
+      var cs = [r.c]; chipSet(bx3, HLC.map(function (c) { return [c[0], c[1]]; }), false, cs);
+      var sv2 = el("button", "elbtn", "حفظ"), dl2 = el("button", "elbtn danger", "🗑 حذف التظليل"), qt = el("button", "elbtn alt", "✂ حفظ ملاحظتي كاقتباس");
+      [sv2, qt, dl2].forEach(function (b) { b.style.cssText = "width:100%;margin-top:8px"; bx3.appendChild(b); });
+      sv2.onclick = function () { var l = hlOf(); l.forEach(function (z) { if (z.id === r.id) { z.n = ta2.value.trim().slice(0, 600); z.c = cs[0]; } }); hlSave(l); hlPaint(h); d3.ov.remove(); };
+      dl2.onclick = function () { hlSave(hlOf().filter(function (z) { return z.id !== r.id; })); hlPaint(h); d3.ov.remove(); };
+      qt.onclick = function () { var t2 = ta2.value.trim(); if (!t2) return toast("اكتب ملاحظة أولاً"); elQuoteAdd({ x: t2, n: "", t: d.t || "كتاب", a: d.au || "", p: r.p, id: key, g: [], tg: [], ts: Date.now() }); toast("حُفظ في اقتباساتي ✓"); };
+    }
+    tbtn("🖍", function () {
+      var d4 = dlgBox("🖍 التظليل"), bx4 = d4.bx;
+      bx4.appendChild(el("div", "v2lbl", "اللون")); var c1 = [hlCol]; chipSet(bx4, HLC.map(function (c, i) { return [i, c[1]]; }), false, c1, function () { hlCol = c1[0]; elJS("elHlC", hlCol); });
+      bx4.appendChild(el("div", "v2lbl", "سماكة الشريط")); var t1 = [hlThk]; chipSet(bx4, HLT.map(function (c, i) { return [i, c[1]]; }), false, t1, function () { hlThk = t1[0]; elJS("elHlT", hlThk); });
+      bx4.appendChild(el("div", "v2n", "فعّل الوضع ثم اسحب بإصبعك أفقياً فوق السطر (التمرير العمودي يبقى شغال). اضغط على أي تظليل لإضافة ملاحظة أو تغيير لونه."));
+      var on = el("button", "elbtn", hlOn ? "⏹ إيقاف وضع التظليل" : "▶ تفعيل وضع التظليل"), ls = el("button", "elbtn alt", "📋 تظليلات هذا الكتاب (" + hlOf().length + ")");
+      on.style.cssText = ls.style.cssText = "width:100%;margin-top:10px";
+      on.onclick = function () { hlOn = !hlOn; wrapS.style.touchAction = hlOn ? "pan-y" : ""; box.classList.toggle("hlmode", hlOn); d4.ov.remove(); toast(hlOn ? "وضع التظليل مفعّل" : "تم إيقاف التظليل"); };
+      ls.onclick = function () {
+        d4.ov.remove(); var d5 = dlgBox("📋 تظليلاتي"), bx5 = d5.bx, l = hlOf().slice().sort(function (a, b) { return a.p - b.p || a.y - b.y; });
+        if (!l.length) bx5.appendChild(el("div", "empty", "لا توجد تظليلات بعد."));
+        l.forEach(function (r) { var b = el("button", "elbtn alt", "ص " + r.p + (r.n ? " — " + r.n.slice(0, 40) : "")); b.style.cssText = "width:100%;margin-top:6px;border-right:8px solid " + r.c; b.onclick = function () { d5.ov.remove(); goPage(r.p); }; bx5.appendChild(b); });
+        var x5 = el("button", "elbtn", "إغلاق"); x5.style.cssText = "width:100%;margin-top:10px"; x5.onclick = function () { d5.ov.remove(); }; bx5.appendChild(x5);
+      };
+      bx4.appendChild(on); bx4.appendChild(ls);
+    });
+    (function () {
+      var dn = null;
+      wrapS.addEventListener("pointerdown", function (e) {
+        if (!hlOn || !e.target.closest) return; var pg = e.target.closest(".elpage"); if (!pg || e.target.classList.contains("elhl")) return;
+        var r = pg.getBoundingClientRect(), th = parseFloat(HLT[hlThk][0]);
+        dn = { pg: pg, h: pg.__h, x0: (e.clientX - r.left) / r.width, y: Math.max(0, Math.min(1 - th, (e.clientY - r.top) / r.height - th / 2)), th: th, pv: el("div", "elhl pv") };
+        dn.pv.style.background = HLC[hlCol][0]; pg.appendChild(dn.pv);
+      });
+      wrapS.addEventListener("pointermove", function (e) {
+        if (!dn) return; var r = dn.pg.getBoundingClientRect(), x1 = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), a = Math.min(dn.x0, x1), w = Math.abs(x1 - dn.x0);
+        dn.pv.style.cssText += ";left:" + a * 100 + "%;top:" + dn.y * 100 + "%;width:" + w * 100 + "%;height:" + dn.th * 100 + "%"; dn.a = a; dn.w = w;
+      });
+      function up() {
+        if (!dn) return; var o = dn; dn = null; o.pv.remove();
+        if (o.w > 0.04) { var l = hlOf(); l.push({ id: uid(), p: o.h.n, x: o.a, y: o.y, w: o.w, h: o.th, c: HLC[hlCol][0], n: "", ts: Date.now() }); hlSave(l); hlPaint(o.h); try { navigator.vibrate && navigator.vibrate(8); } catch (x) {} }
+      }
+      wrapS.addEventListener("pointerup", up); wrapS.addEventListener("pointercancel", function () { if (dn) { dn.pv.remove(); dn = null; } });
+    })();
     var pdfDoc = null;
     tbtn("✂", function () {
       if (!pdfDoc) return toast("انتظر فتح الكتاب");
@@ -2785,7 +2851,7 @@
       for (var i = 1; i <= N; i++) {
         var hd = el("div", "elpage"), cv = document.createElement("canvas");
         hd.style.aspectRatio = "1/1.4"; hd.appendChild(cv);
-        var h = { n: i, el: hd, cv: cv, busy: false, done: false }; hd.__h = h; holders.push(h);
+        var h = { n: i, el: hd, cv: cv, busy: false, done: false }; hd.__h = h; holders.push(h); hlPaint(h);
         box.appendChild(hd); if (obs) obs.observe(hd); else draw(h);
       }
       redrawAll = function () {
@@ -2799,12 +2865,15 @@
       function upd() {
         var mid = window.innerHeight / 2, cur = 1;
         for (var j = 0; j < holders.length; j++) { var r = holders[j].el.getBoundingClientRect(); if (r.top <= mid) cur = j + 1; else break; }
-        curPage = cur; info.textContent = "ص " + cur + " / " + N;
+        curPage = cur; var spp = rjSpp(), rem = N - cur;
+        info.textContent = "ص " + cur + " / " + N + (spp && rem > 0 ? " • متبقي للكتاب ≈ " + fmtRem(rem * spp) : rem <= 0 ? " • 🎉 النهاية" : "");
         bmb.textContent = (elBmAll()[key] || []).indexOf(cur) >= 0 ? "🔖✓" : "🔖";
       }
       var st = null;
       if (window.__elOnScroll) window.removeEventListener("scroll", window.__elOnScroll);
-      window.__elOnScroll = function () { upd(); clearTimeout(st); st = setTimeout(function () { elSaveProg(key, curPage, N); elTrack(key, curPage); }, 1200); };
+      window.__elOnScroll = function () { upd(); clearTimeout(st); st = setTimeout(function () { elSaveProg(key, curPage, N); elTrack(key, curPage);
+        if (N > 5 && curPage >= Math.floor(N * 0.97)) { var bs = d.base || key, cl0 = elLstAll()[bs]; if (!cl0 || cl0.st !== "done") { elSetLst({ id: bs, t: d.t || "", au: d.au || "", c: d.c || "", dl: "", pg: d.pg || 0 }, "done"); toast("🎉 أنهيت الكتاب — نُقل لقائمة «خلصته»"); } }
+      }, 1200); };
       window.addEventListener("scroll", window.__elOnScroll, { passive: true });
       upd();
       // استرجاع آخر صفحة
@@ -3991,6 +4060,14 @@
     if (!c) { w.appendChild(el("div", "hmr", "اختر مدينتك لتظهر مواقيت الصلاة واتجاه القبلة.")); return w; }
     var n = prNext(c); w.appendChild(el("div", "hmr", "الصلاة القادمة: " + prName(n.k) + " — " + prFmt(n.t) + "  (بعد " + fmtDurAr(n.in).replace(/ \d+ ث$/, "") + ")")); w.onclick = function () { go({ type: "prayer" }); }; return w;
   }
+
+  function rjSpp() {
+    var S = elJ("rjS", []), d = 0, p = 0; S.forEach(function (x) { if (x.p > 0 && x.d > 30) { d += x.d; p += x.p; } });
+    if (p >= 5) return d / p;
+    var tm = elJ("elTm", {}), st = elJ("elStat", {}), a = 0, b = 0, k; for (k in tm) a += tm[k]; for (k in st) b += st[k];
+    return b >= 10 && a > 60 ? a / b : 0;
+  }
+  function fmtRem(s) { var h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60); if (m === 60) { h++; m = 0; } return s < 60 ? "أقل من دقيقة" : (h ? h + " س " : "") + (m ? m + " د" : ""); }
 
   function renderHomeCfg() {
     titleEl.textContent = "تخصيص الرئيسية";
