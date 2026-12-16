@@ -854,3 +854,6 @@ button{touch-action:manipulation}
 .hdragging{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .hdragging .hsec:not(.hdrag){opacity:.8}
 .hhint{text-align:center;font-size:13px;color:var(--muted);margin:16px 0 0}
+
+.hcard.hdrag,.htile.hdrag{z-index:40;transition:none;box-shadow:0 12px 28px rgba(0,0,0,.3);outline:2px dashed var(--gold);outline-offset:2px;opacity:.97;position:relative}
+.hlist .hcard,.hgrid .htile{transition:none}

@@ -1592,9 +1592,11 @@
         tx.appendChild(el("span", "hct", n + " عنوان"));
         b.appendChild(tx);
         b.appendChild(el("span", "hchev", "‹"));
+        b.setAttribute("data-i", c.id);
         b.onclick = function () { go({ type: "cat", id: c.id }); };
         grid.appendChild(b);
       });
+      applyOrd(grid, cfg.catOrd);
       box.appendChild(grid);
       };
       SEC.tools = function () {
@@ -1605,6 +1607,7 @@
         t.appendChild(el("span", "hbadge", ic));
         t.appendChild(el("span", "hnm", nm));
         t.appendChild(el("span", "hct", ct));
+        t.setAttribute("data-i", nm);
         t.onclick = fn;
         tools.appendChild(t);
       }
@@ -1614,6 +1617,7 @@
       tile("🎧", "الاستماع", "قرآن ولطميات", function () { go({ type: "listen" }); });
       tile("⭐", "المفضلة", favCount() ? favCount() + " عنصر" : "محفوظاتك", function () { go({ type: "favs" }); });
       if (BOOKS.length) tile("📚", "المكتبة", BOOKS.length + " كتاب", function () { go({ type: "lib" }); });
+      applyOrd(tools, cfg.toolOrd);
       box.appendChild(tools);
           };
       SEC.stats = function () { var w = homeStats(); if (w) box.appendChild(w); };
@@ -3520,7 +3524,7 @@
   function homeCfg() {
     var c = elJ("homeCfg", null) || {}, ord = (c.order || []).filter(function (k) { return HSEC.some(function (s) { return s[0] === k; }); });
     HSEC.forEach(function (s) { if (ord.indexOf(s[0]) < 0) ord.push(s[0]); });
-    return { order: ord, hide: c.hide || {}, mode: c.mode || "cards" };
+    return { order: ord, hide: c.hide || {}, mode: c.mode || "cards", catOrd: c.catOrd || [], toolOrd: c.toolOrd || [] };
   }
   function homeMini(title, rows, to) {
     var w = el("button", "hmini"); w.appendChild(el("div", "hmt", title));
@@ -3549,35 +3553,57 @@
     w.appendChild(sc); return w;
   }
 
-  // سحب أقسام الرئيسية بالضغط المطوّل
+  // سحب أقسام وبطاقات الرئيسية بالضغط المطوّل
+  function applyOrd(c, ord) {
+    if (!ord || !ord.length) return;
+    var kids = [].slice.call(c.children);
+    kids.sort(function (a, b) { var i = ord.indexOf(a.getAttribute("data-i")), j = ord.indexOf(b.getAttribute("data-i")); return (i < 0 ? 999 : i) - (j < 0 ? 999 : j); });
+    kids.forEach(function (k) { c.appendChild(k); });
+  }
   function homeDrag(box, cfg) {
     var secs = function () { return [].slice.call(box.querySelectorAll(":scope > .hsec")); };
-    if (secs().length < 2) return;
-    var hint = el("div", "hhint", "💡 اضغط مطوّلاً على أي قسم ثم اسحبه لمكانٍ آخر"); box.appendChild(hint);
-    var tm = null, act = null, sx = 0, sy = 0, grab = 0, lastY = 0, raf = 0, swallow = false;
+    if (secs().length < 2 && !box.querySelector(".hcard,.htile")) return;
+    var hint = el("div", "hhint", "💡 اضغط مطوّلاً على أي قسم أو بطاقة ثم اسحبها لمكانٍ آخر"); box.appendChild(hint);
+    var tm = null, act = null, item = false, cont = null, sx = 0, sy = 0, gx = 0, gy = 0, lastX = 0, lastY = 0, raf = 0, swallow = false;
     function clear() { if (tm) { clearTimeout(tm); tm = null; } }
-    function layoutTop(w) { var t = w.style.transform; w.style.transform = "none"; var r = w.getBoundingClientRect().top; w.style.transform = t; return r; }
-    function place(y) { if (!act) return; act.style.transform = "translateY(" + (y - grab - layoutTop(act)) + "px)"; }
-    function reorder(y) {
+    function layoutPos(w) { var t = w.style.transform; w.style.transform = "none"; var r = w.getBoundingClientRect(); w.style.transform = t; return r; }
+    function place() { if (!act) return; var r = layoutPos(act); act.style.transform = "translate(" + (item ? lastX - gx - r.left : 0) + "px," + (lastY - gy - r.top) + "px)"; }
+    function reorder() {
+      if (item) {
+        act.style.pointerEvents = "none";
+        var o = document.elementFromPoint(lastX, lastY); act.style.pointerEvents = "";
+        var t = o && o.closest ? o.closest(".hcard,.htile") : null;
+        if (t && t !== act && t.parentNode === cont) {
+          var before = !!(act.compareDocumentPosition(t) & 4); // t بعد act
+          if (before) cont.insertBefore(act, t.nextSibling); else cont.insertBefore(act, t);
+        }
+        return;
+      }
       var list = secs().filter(function (x) { return x !== act; });
       for (var i = 0; i < list.length; i++) {
         var r = list[i].getBoundingClientRect();
-        if (y < r.top + r.height / 2) { if (act.nextSibling !== list[i]) box.insertBefore(act, list[i]); return; }
+        if (lastY < r.top + r.height / 2) { if (act.nextSibling !== list[i]) box.insertBefore(act, list[i]); return; }
       }
-      var lastS = list[list.length - 1]; if (lastS && lastS.nextSibling !== act) box.insertBefore(act, hint);
+      var ls = list[list.length - 1]; if (ls && ls.nextSibling !== act) box.insertBefore(act, hint);
     }
     function loop() {
       if (!act) return;
       if (lastY < 90) window.scrollBy(0, -12); else if (lastY > window.innerHeight - 120) window.scrollBy(0, 12);
-      reorder(lastY); place(lastY); raf = requestAnimationFrame(loop);
+      reorder(); place(); raf = requestAnimationFrame(loop);
     }
     function finish() {
       clear(); if (!act) return;
       cancelAnimationFrame(raf); var a = act; act = null;
       a.style.transform = ""; a.classList.remove("hdrag"); box.classList.remove("hdragging");
-      var vis = secs().map(function (x) { return x.getAttribute("data-k"); }), i = 0;
-      var ord = cfg.order.map(function (k) { return vis.indexOf(k) >= 0 ? vis[i++] : k; });
-      elJS("homeCfg", { order: ord, hide: cfg.hide, mode: cfg.mode });
+      if (item) {
+        var ids = [].map.call(cont.children, function (x) { return x.getAttribute("data-i"); });
+        if (cont.classList.contains("hlist")) cfg.catOrd = ids; else cfg.toolOrd = ids;
+        elJS("homeCfg", cfg);
+      } else {
+        var vis = secs().map(function (x) { return x.getAttribute("data-k"); }), i = 0;
+        cfg.order = cfg.order.map(function (k) { return vis.indexOf(k) >= 0 ? vis[i++] : k; });
+        elJS("homeCfg", cfg);
+      }
       swallow = true; setTimeout(function () { swallow = false; }, 350);
     }
     box.addEventListener("click", function (e) { if (swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
@@ -3585,18 +3611,22 @@
     box.addEventListener("contextmenu", function (e) { if (act || tm) e.preventDefault(); });
     box.addEventListener("pointerdown", function (e) {
       if (act || (e.pointerType === "mouse" && e.button !== 0)) return;
-      var w = e.target.closest ? e.target.closest(".hsec") : null; if (!w || w.parentNode !== box) return;
+      var it = e.target.closest ? e.target.closest(".hcard,.htile") : null;
+      if (it && !(it.parentNode && (it.parentNode.classList.contains("hlist") || it.parentNode.classList.contains("hgrid")))) it = null;
+      var w = it || (e.target.closest ? e.target.closest(".hsec") : null); if (!w) return;
+      if (!it && w.parentNode !== box) return;
       sx = e.clientX; sy = e.clientY; clear(); var pid = e.pointerId;
       tm = setTimeout(function () {
         try { box.setPointerCapture(pid); } catch (x) {}
-        tm = null; act = w; lastY = sy; grab = sy - w.getBoundingClientRect().top;
+        tm = null; act = w; item = !!it; cont = it ? it.parentNode : null; lastX = sx; lastY = sy;
+        var r = w.getBoundingClientRect(); gx = sx - r.left; gy = sy - r.top;
         w.classList.add("hdrag"); box.classList.add("hdragging");
         try { navigator.vibrate && navigator.vibrate(18); } catch (x) {}
         loop();
       }, 420);
     });
     box.addEventListener("pointermove", function (e) {
-      if (act) { lastY = e.clientY; e.preventDefault(); return; }
+      if (act) { lastX = e.clientX; lastY = e.clientY; e.preventDefault(); return; }
       if (tm && (Math.abs(e.clientX - sx) > 9 || Math.abs(e.clientY - sy) > 9)) clear();
     });
     ["pointerup", "pointercancel"].forEach(function (n) { box.addEventListener(n, finish); });
@@ -3612,7 +3642,7 @@
     viewEl.appendChild(el("div", "v2lbl", "شكل العرض"));
     var md = [cfg.mode]; chipSet(viewEl, [["cards", "بطاقات كبيرة"], ["compact", "قائمة مختصرة"], ["focus", "وضع تركيز"]], false, md, function () { cfg.mode = md[0]; save(); });
     var box = el("div", "v2hl"); viewEl.appendChild(box);
-    function save() { var o = []; [].forEach.call(box.children, function (r) { o.push(r.getAttribute("data-k")); }); elJS("homeCfg", { order: o.length ? o : cfg.order, hide: cfg.hide, mode: cfg.mode }); }
+    function save() { var o = []; [].forEach.call(box.children, function (r) { o.push(r.getAttribute("data-k")); }); cfg.order = o.length ? o : cfg.order; elJS("homeCfg", cfg); }
     function nameOf(k) { for (var i = 0; i < HSEC.length; i++) if (HSEC[i][0] === k) return HSEC[i][1]; return k; }
     cfg.order.forEach(function (k) {
       var r = el("div", "v2hr"); r.setAttribute("data-k", k);
