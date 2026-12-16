@@ -366,7 +366,7 @@
 
   /* ---------------- النسخ الاحتياطي ---------------- */
   // يُنسخ تقدّمك وإعداداتك فقط (لا مفاتيح ولا كلمات سر ولا ذاكرة مؤقتة)
-  var BK_OK = /^(cfg|favs|hifz|tasbih|tsvib|hijriAdj|pins|lastrec|scanzoom|reads|lastItem|mine|tscustom|splitMode|splitLast|elFav|elProg|elBm|elFlag|elHist|elRead|elQuotes|elStat|elGoal|elLst|ibList|ibLog|elNotes|elGrp|elLog|elTm|homeCfg|elMode|elGlass|pos:.+|bm:.+)$/;
+  var BK_OK = /^(cfg|favs|hifz|tasbih|tsvib|hijriAdj|pins|lastrec|scanzoom|reads|lastItem|mine|tscustom|splitMode|splitLast|elFav|elProg|elBm|elFlag|elHist|elRead|elQuotes|elStat|elGoal|elLst|ibList|ibLog|rjS|elNotes|elGrp|elLog|elTm|homeCfg|elMode|elGlass|pos:.+|bm:.+)$/;
   function backupText() {
     var d = {};
     try {
@@ -468,6 +468,7 @@
     else if (v.type === "elibLists") renderElLists(v);
     else if (v.type === "elibQuotes") renderElQuotes();
     else if (v.type === "elibStats") renderElStats();
+    else if (v.type === "rjourney") renderRjourney();
     else if (v.type === "ibadat") renderIbadat();
     else if (v.type === "elibNotes") renderElNotes(v);
     else if (v.type === "homeCfg") renderHomeCfg();
@@ -491,7 +492,7 @@
     render(); window.scrollTo(0, 0);
   }
   function updateTabs() {
-    var v = stack[stack.length - 1], show = ["home", "lib", "elib", "elibDl", "elibFav", "elibQ", "elibLists", "elibQuotes", "elibStats", "elibNotes", "homeCfg", "ibadat", "listen", "favs", "cal", "tasbih", "hifz", "mine", "lat"].indexOf(v.type) >= 0;
+    var v = stack[stack.length - 1], show = ["home", "lib", "elib", "elibDl", "elibFav", "elibQ", "elibLists", "elibQuotes", "elibStats", "elibNotes", "homeCfg", "ibadat", "rjourney", "listen", "favs", "cal", "tasbih", "hifz", "mine", "lat"].indexOf(v.type) >= 0;
     if (!tabsEl) {
       tabsEl = el("nav"); tabsEl.id = "tabs";
       var pill = el("div", "tpill");
@@ -1613,6 +1614,7 @@
         tools.appendChild(t);
       }
       tile("🕌", "عباداتي", ibList().length ? ibList().length + " عبادة" : "دفترك اليومي", function () { go({ type: "ibadat" }); });
+      tile("🧭", "رحلتي مع القراءة", elJ("rjS", []).length + " جلسة", function () { go({ type: "rjourney" }); });
       tile("📿", "المسبحة", "عدّاد التسبيح", function () { go({ type: "tasbih" }); });
       tile("🕋", "حفظ القرآن", "جدولك الخاص", function () { go({ type: "hifz" }); });
       tile("📅", "التقويم", "هجري ومناسبات", function () { go({ type: "cal" }); });
@@ -2475,6 +2477,7 @@
     tile("📂", "قوائمي", "", function () { go({ type: "elibLists", tab: "reading" }); });
     tile("💬", "اقتباساتي", elQuotesAll().length, function () { go({ type: "elibQuotes" }); });
     tile("📝", "ملاحظاتي", elNotesAll().length, function () { go({ type: "elibNotes", k: "" }); });
+    tile("🧭", "رحلتي", elJ("rjS", []).length ? elJ("rjS", []).length + " جلسة" : "", function () { go({ type: "rjourney" }); });
     tile("📊", "إحصائياتي", "", function () { go({ type: "elibStats" }); });
     if (elQCount()) tile("⏳", "قائمة التنزيل", elQCount(), function () { go({ type: "elibQ" }); });
     viewEl.appendChild(bar);
@@ -2687,6 +2690,8 @@
       cl.onclick = function () { ov.remove(); };
       bx.appendChild(ta); bx.appendChild(nt); var qgf = qForm(bx, {}); bx.appendChild(sv); bx.appendChild(cl); ov.appendChild(bx); document.body.appendChild(ov); sv.__gf = qgf;
     });
+    tbtn("⏱", function () { if (rjAct()) rjPanel(); else rjStart(key, d.t || "كتاب"); });
+    if (window.__rjAuto) { window.__rjAuto = false; if (!rjAct()) setTimeout(function () { rjStart(key, d.t || "كتاب"); }, 600); }
     tbtn("📝", function () {
       if (!pdfDoc) return toast("انتظر فتح الكتاب");
       var pn2 = curPage;
@@ -2956,6 +2961,7 @@
   function elTrack(key, page) {
     var k = key + ":" + page; if (elSeenPg[k]) return; elSeenPg[k] = 1;
     var st = elJ("elStat", {}), d = elDay(); st[d] = (st[d] || 0) + 1; elJS("elStat", st);
+    rjPage();
     var goal = elJ("elGoal", 10);
     if (st[d] === goal) { try { toast("🎉 أنجزت هدف اليوم: " + goal + " صفحة"); } catch (e) {} }
   }
@@ -3763,6 +3769,132 @@
     if (act.length > 6) { var mo = el("button", "chip", "عرض الكل (" + act.length + ")"); mo.onclick = function () { go({ type: "ibadat" }); }; w.appendChild(mo); }
     return w;
   }
+
+  // ===== رحلتي مع القراءة (جلسات القراءة) =====
+  function fmtDur(s) {
+    s = Math.max(0, Math.round(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    return h ? h + ":" + ("0" + m).slice(-2) + ":" + ("0" + x).slice(-2) : ("0" + m).slice(-2) + ":" + ("0" + x).slice(-2);
+  }
+  function fmtDurAr(s) {
+    s = Math.round(s); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    return (h ? h + " س " : "") + (m || h ? m + " د " : "") + (!h ? x + " ث" : "");
+  }
+  function fmtHrs(s) { return (s / 3600).toFixed(1); }
+  function rjAct() { return elJ("rjAct", null); }
+  function rjSave(a) { elJS("rjAct", a); }
+  function rjElapsed(a) { return a.acc + (a.run ? (Date.now() - a.run) / 1000 : 0); }
+  function rjStart(key, title) {
+    var a = rjAct();
+    if (a) { toast("عندك جلسة جارية — أنهِها أولاً"); return rjPanel(); }
+    rjSave({ k: key, t: title, s: Date.now(), acc: 0, run: Date.now(), p: 0 });
+    toast("⏱ بدأت جلسة القراءة"); rjTick();
+  }
+  function rjPause() { var a = rjAct(); if (!a || !a.run) return; a.acc = rjElapsed(a); a.run = 0; rjSave(a); }
+  function rjResume() { var a = rjAct(); if (!a || a.run) return; a.run = Date.now(); rjSave(a); }
+  function rjEnd(save) {
+    var a = rjAct(); if (!a) return null; var d = rjElapsed(a), rec = null; rjSave(null);
+    if (save && d >= 10) {
+      rec = { id: uid(), k: a.k, t: a.t, s: a.s, e: Date.now(), d: Math.round(d), p: a.p || 0 };
+      var l = elJ("rjS", []); l.unshift(rec); elJS("rjS", l.slice(0, 2000));
+    }
+    rjTick(); return rec;
+  }
+  function rjPage() { var a = rjAct(); if (a && a.run) { a.p = (a.p || 0) + 1; rjSave(a); } }
+  var rjPill = null, rjDlg = null;
+  function rjTick() {
+    var a = rjAct();
+    if (!a) { if (rjPill) { rjPill.remove(); rjPill = null; } return; }
+    if (a.run && Date.now() - (a.hb || 0) > 5000) { a.hb = Date.now(); rjSave(a); }
+    if (!rjPill) { rjPill = el("button", "rjpill"); rjPill.onclick = rjPanel; document.body.appendChild(rjPill); }
+    rjPill.className = "rjpill" + (a.run ? "" : " pz");
+    rjPill.textContent = (a.run ? "⏱ " : "⏸ ") + fmtDur(rjElapsed(a)) + " • " + (a.p || 0) + " ص";
+    if (rjDlg && rjDlg.t) { rjDlg.t.textContent = fmtDur(rjElapsed(a)); rjDlg.p.textContent = (a.p || 0) + " صفحة"; rjDlg.v.textContent = rjElapsed(a) > 20 && a.p ? Math.round(a.p / (rjElapsed(a) / 3600)) + " ص/ساعة" : "—"; }
+  }
+  function rjPanel() {
+    var a = rjAct(); if (!a) return;
+    var d = dlgBox("📖 جلسة القراءة"), bx = d.bx; bx.classList.add("rjbox");
+    bx.appendChild(el("div", "rjbook", a.t));
+    var big = el("div", "rjbig", fmtDur(rjElapsed(a))); bx.appendChild(big);
+    var row = el("div", "rjrow"), p = el("div", "rjm", ""), v = el("div", "rjm", ""); row.appendChild(p); row.appendChild(v); bx.appendChild(row);
+    rjDlg = { t: big, p: p, v: v }; d.ov.addEventListener("remove", function () { rjDlg = null; });
+    var pz = el("button", "elbtn alt", ""), en = el("button", "elbtn", "✅ إنهاء الجلسة"), ds = el("button", "chip", "🗑 إلغاء بدون حفظ"), cl = el("button", "chip", "إخفاء");
+    function lab() { var z = rjAct(); pz.textContent = z && z.run ? "⏸ إيقاف مؤقت" : "▶ متابعة"; }
+    pz.onclick = function () { var z = rjAct(); if (z.run) rjPause(); else rjResume(); lab(); rjTick(); };
+    en.onclick = function () { rjDlg = null; d.ov.remove(); var r = rjEnd(true); if (r) rjSummary(r); else toast("الجلسة أقصر من 10 ثوانٍ — لم تُحفظ"); };
+    ds.onclick = function () { if (confirm("إلغاء الجلسة بدون حفظ؟")) { rjDlg = null; d.ov.remove(); rjEnd(false); } };
+    cl.onclick = function () { rjDlg = null; d.ov.remove(); };
+    [pz, en].forEach(function (b) { b.style.cssText = "width:100%;margin-top:10px"; bx.appendChild(b); });
+    var r2 = el("div", "v2chips"); r2.appendChild(ds); r2.appendChild(cl); bx.appendChild(r2); lab(); rjTick();
+  }
+  function rjSummary(r) {
+    var d = dlgBox("🎉 أحسنت!"), bx = d.bx; bx.classList.add("rjbox");
+    bx.appendChild(el("div", "rjbook", r.t));
+    var g = el("div", "rjtiles");
+    [["⏱", fmtDurAr(r.d), "مدة القراءة"], ["📄", r.p, "صفحة"], ["⚡", r.p && r.d > 20 ? Math.round(r.p / (r.d / 3600)) : "—", "صفحة/ساعة"]].forEach(function (x) { g.appendChild(rjTile(x[0], x[1], x[2])); });
+    bx.appendChild(g);
+    var ok = el("button", "elbtn", "تم"); ok.style.cssText = "width:100%;margin-top:12px"; ok.onclick = function () { d.ov.remove(); }; bx.appendChild(ok);
+    var jb = el("button", "chip", "🧭 رحلتي مع القراءة"); jb.style.marginTop = "8px"; jb.onclick = function () { d.ov.remove(); go({ type: "rjourney" }); }; bx.appendChild(jb);
+  }
+  function rjTile(ic, n, l) { var b = el("div", "rjt"); b.appendChild(el("div", "rji", ic)); b.appendChild(el("div", "rjn", String(n))); b.appendChild(el("div", "rjl", l)); return b; }
+  function rjStreak(S) {
+    var days = {}; S.forEach(function (x) { days[elDay(new Date(x.s))] = 1; });
+    var d = new Date(), n = 0; if (!days[elDay(d)]) d.setDate(d.getDate() - 1);
+    while (days[elDay(d)]) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+  var rjPer = "month";
+  function renderRjourney() {
+    titleEl.textContent = "رحلتي مع القراءة";
+    viewEl.innerHTML = "";
+    var all = elJ("rjS", []), now = new Date(), cut = 0;
+    var hero = el("div", "rjhero"); hero.appendChild(el("div", "rjh1", "🧭 رحلتي مع القراءة")); hero.appendChild(el("div", "rjh2", "كل جلسة قراءة خطوة في طريقك — محفوظة على جهازك فقط")); viewEl.appendChild(hero);
+    var a = rjAct();
+    var go1 = el("button", "elbtn rjgo", a ? "⏱ الجلسة الجارية — " + fmtDur(rjElapsed(a)) : "▶ ابدأ جلسة قراءة");
+    go1.onclick = function () {
+      if (a) return rjPanel();
+      var pg = elProgAll(), dls = elDls(), id = null, bt = 0;
+      Object.keys(pg).forEach(function (k) { if (dls[k] && (pg[k].ts || 0) >= bt) { bt = pg[k].ts || 0; id = k; } });
+      if (!id) { var ids = Object.keys(dls); if (ids.length) id = ids[0]; }
+      if (!id) return toast("نزّل كتاباً من المكتبة الإلكترونية أولاً");
+      window.__rjAuto = true; elOpen(id);
+    };
+    viewEl.appendChild(go1);
+    var pr = el("div", "v2chips"); viewEl.appendChild(pr);
+    chipSet(pr, [["week", "آخر 7 أيام"], ["month", "هذا الشهر"], ["all", "الكل"]], false, [rjPer], function (s) { rjPer = s[0]; renderRjourney(); });
+    if (rjPer === "week") cut = Date.now() - 7 * 864e5; else if (rjPer === "month") cut = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    var S = all.filter(function (x) { return x.s >= cut; }), tt = 0, tp = 0; S.forEach(function (x) { tt += x.d; tp += x.p || 0; });
+    var g = el("div", "rjtiles r2"); g.appendChild(rjTile("📚", S.length, "جلسة قراءة")); g.appendChild(rjTile("⏳", fmtHrs(tt), "ساعة قراءة")); g.appendChild(rjTile("📄", tp, "صفحة مقروءة")); g.appendChild(rjTile("🔥", rjStreak(all), "أيام متتالية")); viewEl.appendChild(g);
+    if (!all.length) { viewEl.appendChild(el("div", "empty", "لم تبدأ أي جلسة بعد. افتح كتاباً واضغط ⏱ في شريط القارئ، وعند الانتهاء اضغط «إنهاء الجلسة».")); return; }
+    var sp = el("div", "elqc"); sp.appendChild(el("div", "elqx", "⚡ سرعتك: " + (tt > 60 && tp ? Math.round(tp / (tt / 3600)) + " صفحة/ساعة" : "—")));
+    sp.appendChild(el("div", "v2n", "متوسط الجلسة: " + (S.length ? fmtDurAr(tt / S.length) : "—") + " • جلسات اليوم: " + all.filter(function (x) { return elDay(new Date(x.s)) === elDay(); }).length)); viewEl.appendChild(sp);
+    // رسم آخر 14 يوم
+    var ch = el("div", "elqc"); ch.appendChild(el("div", "elqx", "آخر 14 يوم (دقائق)")); var bars = el("div", "rjbars"), vals = [], mx = 1, i;
+    for (i = 13; i >= 0; i--) { var dd = new Date(); dd.setDate(dd.getDate() - i); var ds = elDay(dd), m = 0; all.forEach(function (x) { if (elDay(new Date(x.s)) === ds) m += x.d / 60; }); vals.push([ds, m, dd.getDate()]); if (m > mx) mx = m; }
+    vals.forEach(function (v) { var c = el("div", "rjbc"), b = el("div", "rjb"); b.style.height = Math.max(3, Math.round(v[1] / mx * 70)) + "px"; if (!v[1]) b.className = "rjb z"; c.appendChild(b); c.appendChild(el("div", "rjd", String(v[2]))); bars.appendChild(c); });
+    ch.appendChild(bars); viewEl.appendChild(ch);
+    // إجمالي لكل كتاب
+    var bm = {}; all.forEach(function (x) { var b = bm[x.t] || (bm[x.t] = { t: x.t, d: 0, p: 0, n: 0 }); b.d += x.d; b.p += x.p || 0; b.n++; });
+    var bl = Object.keys(bm).map(function (k) { return bm[k]; }).sort(function (a, b) { return b.d - a.d; });
+    var bc = el("div", "elqc"); bc.appendChild(el("div", "elqx", "📖 الوقت مع كل كتاب"));
+    var top = bl[0].d || 1;
+    bl.slice(0, 8).forEach(function (b) {
+      var r = el("div", "rjbk"); r.appendChild(el("div", "rjbkt", b.t));
+      var pb = el("div", "dlbar"), f = el("i"); f.style.width = Math.round(b.d / top * 100) + "%"; pb.appendChild(f); r.appendChild(pb);
+      r.appendChild(el("div", "v2n", fmtDurAr(b.d) + " • " + b.p + " صفحة • " + b.n + " جلسة")); bc.appendChild(r);
+    });
+    viewEl.appendChild(bc);
+    // سجل الجلسات
+    viewEl.appendChild(el("div", "elsht", "🗂 سجل الجلسات"));
+    all.slice(0, 40).forEach(function (x) {
+      var c = el("div", "elqc rjlog"), t = el("div", "rjlt");
+      t.appendChild(el("b", null, x.t)); t.appendChild(el("div", "v2n", fmtDate(x.s) + " • " + fmtDurAr(x.d) + " • " + (x.p || 0) + " ص" + (x.p && x.d > 20 ? " • " + Math.round(x.p / (x.d / 3600)) + " ص/س" : "")));
+      var dl = el("button", "chip", "🗑"); dl.onclick = function () { if (confirm("حذف هذه الجلسة؟")) { elJS("rjS", elJ("rjS", []).filter(function (z) { return z.id !== x.id; })); renderRjourney(); } };
+      c.appendChild(t); c.appendChild(dl); viewEl.appendChild(c);
+    });
+  }
+  (function () { var a = rjAct(); if (a && a.run) { a.acc += Math.max(0, ((a.hb || a.run) - a.run) / 1000); a.run = 0; rjSave(a); } })();
+  document.addEventListener("visibilitychange", function () { if (document.hidden) rjPause(); rjTick(); });
+  setInterval(rjTick, 1000);
 
   function renderHomeCfg() {
     titleEl.textContent = "تخصيص الرئيسية";
