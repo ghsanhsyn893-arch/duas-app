@@ -366,7 +366,7 @@
 
   /* ---------------- النسخ الاحتياطي ---------------- */
   // يُنسخ تقدّمك وإعداداتك فقط (لا مفاتيح ولا كلمات سر ولا ذاكرة مؤقتة)
-  var BK_OK = /^(cfg|favs|hifz|tasbih|tsvib|hijriAdj|pins|lastrec|scanzoom|reads|lastItem|mine|tscustom|splitMode|splitLast|elFav|elProg|elBm|elFlag|elHist|elRead|elQuotes|elStat|elGoal|elLst|elNotes|elGrp|elLog|elTm|homeCfg|elMode|elGlass|pos:.+|bm:.+)$/;
+  var BK_OK = /^(cfg|favs|hifz|tasbih|tsvib|hijriAdj|pins|lastrec|scanzoom|reads|lastItem|mine|tscustom|splitMode|splitLast|elFav|elProg|elBm|elFlag|elHist|elRead|elQuotes|elStat|elGoal|elLst|ibList|ibLog|elNotes|elGrp|elLog|elTm|homeCfg|elMode|elGlass|pos:.+|bm:.+)$/;
   function backupText() {
     var d = {};
     try {
@@ -468,6 +468,7 @@
     else if (v.type === "elibLists") renderElLists(v);
     else if (v.type === "elibQuotes") renderElQuotes();
     else if (v.type === "elibStats") renderElStats();
+    else if (v.type === "ibadat") renderIbadat();
     else if (v.type === "elibNotes") renderElNotes(v);
     else if (v.type === "homeCfg") renderHomeCfg();
     updateTabs();
@@ -490,7 +491,7 @@
     render(); window.scrollTo(0, 0);
   }
   function updateTabs() {
-    var v = stack[stack.length - 1], show = ["home", "lib", "elib", "elibDl", "elibFav", "elibQ", "elibLists", "elibQuotes", "elibStats", "elibNotes", "homeCfg", "listen", "favs", "cal", "tasbih", "hifz", "mine", "lat"].indexOf(v.type) >= 0;
+    var v = stack[stack.length - 1], show = ["home", "lib", "elib", "elibDl", "elibFav", "elibQ", "elibLists", "elibQuotes", "elibStats", "elibNotes", "homeCfg", "ibadat", "listen", "favs", "cal", "tasbih", "hifz", "mine", "lat"].indexOf(v.type) >= 0;
     if (!tabsEl) {
       tabsEl = el("nav"); tabsEl.id = "tabs";
       var pill = el("div", "tpill");
@@ -1611,6 +1612,7 @@
         t.onclick = fn;
         tools.appendChild(t);
       }
+      tile("🕌", "عباداتي", ibList().length ? ibList().length + " عبادة" : "دفترك اليومي", function () { go({ type: "ibadat" }); });
       tile("📿", "المسبحة", "عدّاد التسبيح", function () { go({ type: "tasbih" }); });
       tile("🕋", "حفظ القرآن", "جدولك الخاص", function () { go({ type: "hifz" }); });
       tile("📅", "التقويم", "هجري ومناسبات", function () { go({ type: "cal" }); });
@@ -1620,6 +1622,7 @@
       applyOrd(tools, cfg.toolOrd);
       box.appendChild(tools);
           };
+      SEC.ibadat = function () { box.appendChild(homeIbadat()); };
       SEC.stats = function () { var w = homeStats(); if (w) box.appendChild(w); };
       SEC.quotes = function () { var w = homeQuotes(); if (w) box.appendChild(w); };
       SEC.notes = function () { var w = homeNotes(); if (w) box.appendChild(w); };
@@ -3520,7 +3523,7 @@
   }
 
   // ----- تخصيص الرئيسية -----
-  var HSEC = [["resume", "📖 تابع القراءة"], ["daily", "✨ من أدعيتنا اليوم"], ["hadith", "🌿 حديث اليوم"], ["mine", "✍️ أذكاري"], ["stats", "📊 إنجازك اليوم"], ["quotes", "💬 آخر اقتباساتي"], ["notes", "📝 آخر ملاحظاتي"], ["dls", "📥 كتبي المنزّلة"], ["cats", "📂 الأقسام"], ["tools", "🧰 الأدوات"]];
+  var HSEC = [["resume", "📖 تابع القراءة"], ["ibadat", "🕌 عباداتي اليوم"], ["daily", "✨ من أدعيتنا اليوم"], ["hadith", "🌿 حديث اليوم"], ["mine", "✍️ أذكاري"], ["stats", "📊 إنجازك اليوم"], ["quotes", "💬 آخر اقتباساتي"], ["notes", "📝 آخر ملاحظاتي"], ["dls", "📥 كتبي المنزّلة"], ["cats", "📂 الأقسام"], ["tools", "🧰 الأدوات"]];
   function homeCfg() {
     var c = elJ("homeCfg", null) || {}, ord = (c.order || []).filter(function (k) { return HSEC.some(function (s) { return s[0] === k; }); });
     HSEC.forEach(function (s) { if (ord.indexOf(s[0]) < 0) ord.push(s[0]); });
@@ -3533,8 +3536,11 @@
   }
   function homeStats() {
     var st = elJ("elStat", {}), goal = elJ("elGoal", 10), today = st[elDay()] || 0, tot = 0, k; for (k in st) tot += st[k];
-    if (!tot) return null;
-    var w = homeMini("📊 إنجازك اليوم", ["🔥 " + elStreak(st) + " يوم متتالي • " + today + " / " + goal + " صفحة"], function () { go({ type: "elibStats" }); });
+    var ia = ibActive(elDay()), idn = ia.filter(function (it) { return ibDone(elDay(), it); }).length;
+    if (!tot && !ia.length) return null;
+    var rows = []; if (ia.length) rows.push("🕌 العبادات: " + idn + " / " + ia.length + " اليوم • 🔥 " + ibStreak() + " يوم متتالي");
+    if (tot) rows.push("📖 القراءة: " + today + " / " + goal + " صفحة • 🔥 " + elStreak(st) + " يوم");
+    var w = homeMini("📊 إنجازك اليوم", rows, function () { go({ type: ia.length ? "ibadat" : "elibStats" }); });
     var b = el("div", "dlbar elpbig"), f = el("i"); f.style.width = Math.min(100, Math.round(today / goal * 100)) + "%"; b.appendChild(f); w.appendChild(b); return w;
   }
   function homeQuotes() {
@@ -3631,6 +3637,131 @@
     });
     ["pointerup", "pointercancel"].forEach(function (n) { box.addEventListener(n, finish); });
     box.addEventListener("pointerleave", function () { if (!act) clear(); });
+  }
+
+  // ===== سجل عباداتي =====
+  var IB_SUG = [["دعاء الصباح", "check", 1], ["دعاء العهد", "check", 1], ["صفحة من القرآن", "check", 1], ["زيارة عاشوراء", "check", 1], ["زيارة الجامعة", "check", 1], ["التسبيح", "count", 100], ["الاستغفار", "count", 100], ["صلاة الليل", "check", 1], ["قراءة صفحات من كتاب", "pages", 10]];
+  function ibList() { return elJ("ibList", []); }
+  function ibLog() { return elJ("ibLog", {}); }
+  function ibGoal(it) { return it.tp === "check" ? 1 : Math.max(1, it.g || 1); }
+  function ibCur(day, it) { if (it.tp === "pages") return elJ("elStat", {})[day] || 0; var l = ibLog()[day]; return (l && l[it.id]) || 0; }
+  function ibDone(day, it) { return ibCur(day, it) >= ibGoal(it); }
+  function ibSet(day, id, v) { var L = ibLog(); if (!L[day]) L[day] = {}; if (v > 0) L[day][id] = v; else delete L[day][id]; elJS("ibLog", L); }
+  function ibActive(day) { return ibList().filter(function (it) { return !it.ts || elDay(new Date(it.ts)) <= day; }); }
+  function ibFrac(day) { var a = ibActive(day); if (!a.length) return -1; var n = 0; a.forEach(function (it) { if (ibDone(day, it)) n++; }); return n / a.length; }
+  function ibStreak() {
+    var d = new Date(), n = 0;
+    if (ibFrac(elDay(d)) < 1) d.setDate(d.getDate() - 1);
+    for (var i = 0; i < 1000; i++) { if (ibFrac(elDay(d)) === 1) { n++; d.setDate(d.getDate() - 1); } else break; }
+    return n;
+  }
+  function ibToggle(day, it, delta) {
+    var g = ibGoal(it), c = ibCur(day, it);
+    if (it.tp === "pages") return;
+    if (it.tp === "check") ibSet(day, it.id, c >= 1 ? 0 : 1);
+    else ibSet(day, it.id, Math.max(0, c + delta));
+    try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) {}
+  }
+  function ibRow(day, it, after) {
+    var r = el("div", "ibr"), g = ibGoal(it), c = ibCur(day, it), dn = c >= g;
+    var cb = el("button", "ibc" + (dn ? " on" : ""), dn ? "✓" : "");
+    var tx = el("div", "ibt"); tx.appendChild(el("div", "ibn" + (dn ? " dn" : ""), it.n));
+    if (it.tp !== "check") {
+      tx.appendChild(el("div", "ibg", Math.min(c, 99999) + " / " + g + (it.tp === "pages" ? " صفحة (تلقائي من القراءة)" : "")));
+      var pb = el("div", "dlbar"), f = el("i"); f.style.width = Math.min(100, Math.round(c / g * 100)) + "%"; pb.appendChild(f); tx.appendChild(pb);
+    }
+    r.appendChild(cb); r.appendChild(tx);
+    if (it.tp === "count") {
+      var m = el("button", "chip ibm", "−"), p = el("button", "chip ibm", "+"), p10 = g >= 50 ? el("button", "chip ibm", "+10") : null;
+      m.onclick = function () { ibToggle(day, it, -1); after(); }; p.onclick = function () { ibToggle(day, it, 1); after(); };
+      r.appendChild(m); r.appendChild(p); if (p10) { p10.onclick = function () { ibToggle(day, it, 10); after(); }; r.appendChild(p10); }
+    }
+    cb.onclick = function () {
+      if (it.tp === "count") { ibSet(day, it.id, dn ? 0 : g); } else ibToggle(day, it, 1);
+      after();
+    };
+    return r;
+  }
+  function ibEdit(it, after) {
+    var d = dlgBox(it ? "✏️ تعديل العبادة" : "＋ عبادة جديدة"), bx = d.bx, tp = [it ? it.tp : "check"];
+    var nm = el("input", "search"); nm.placeholder = "اسم العبادة (مثال: دعاء كميل)"; nm.value = it ? it.n : ""; nm.style.margin = "4px 0 8px"; bx.appendChild(nm);
+    bx.appendChild(el("div", "v2lbl", "نوع المتابعة"));
+    var gi = el("input", "search"); gi.type = "number"; gi.min = 1; gi.placeholder = "الهدف اليومي (عدد)"; gi.value = it && it.g ? it.g : ""; gi.style.margin = "8px 0";
+    function sync() { gi.style.display = tp[0] === "check" ? "none" : ""; gi.placeholder = tp[0] === "pages" ? "عدد الصفحات المستهدفة يومياً" : "الهدف اليومي (مثال: 100)"; }
+    chipSet(bx, [["check", "✓ تم / لم يتم"], ["count", "🔢 عدّاد بهدف"], ["pages", "📖 صفحات قراءة (تلقائي)"]], false, tp, sync);
+    bx.appendChild(gi); sync();
+    var sv = el("button", "elbtn", "حفظ"), cl = el("button", "elbtn alt", "إلغاء"); sv.style.cssText = cl.style.cssText = "width:100%;margin-top:10px";
+    sv.onclick = function () {
+      var n = nm.value.trim(); if (!n) return toast("اكتب اسم العبادة");
+      var l = ibList(), g = tp[0] === "check" ? 1 : Math.max(1, parseInt(gi.value, 10) || (tp[0] === "pages" ? 10 : 100));
+      if (it) l.forEach(function (z) { if (z.id === it.id) { z.n = n.slice(0, 40); z.tp = tp[0]; z.g = g; } });
+      else { if (l.length >= 40) return toast("وصلت الحد الأقصى (40)"); l.push({ id: "i" + uid(), n: n.slice(0, 40), tp: tp[0], g: g, ts: Date.now() }); }
+      elJS("ibList", l); d.ov.remove(); after();
+    };
+    cl.onclick = function () { d.ov.remove(); };
+    bx.appendChild(sv); bx.appendChild(cl);
+    if (it) { var dl = el("button", "elbtn danger", "🗑 حذف العبادة"); dl.style.cssText = "width:100%;margin-top:8px"; dl.onclick = function () { if (!confirm("حذف «" + it.n + "»؟ يبقى سجلك السابق في الأيام.")) return; elJS("ibList", ibList().filter(function (z) { return z.id !== it.id; })); d.ov.remove(); after(); }; bx.appendChild(dl); }
+  }
+  var ibSel = null, ibMon = null;
+  function renderIbadat() {
+    titleEl.textContent = "سجل عباداتي";
+    viewEl.innerHTML = "";
+    var today = elDay(), day = ibSel || today, list = ibList();
+    viewEl.appendChild(el("div", "bigh", "سجل عباداتي")); viewEl.appendChild(el("div", "bigs", "دفترك الشخصي اليومي — محفوظ على جهازك فقط"));
+    var act = ibActive(day), done = act.filter(function (it) { return ibDone(day, it); }).length;
+    var sm = el("div", "elqc ibsum");
+    sm.appendChild(el("div", "elqx", (day === today ? "عباداتي اليوم" : "عبادات يوم " + day) + ": " + done + " / " + act.length));
+    var pb = el("div", "dlbar elpbig"), pf = el("i"); pf.style.width = (act.length ? Math.round(done / act.length * 100) : 0) + "%"; pb.appendChild(pf); sm.appendChild(pb);
+    var st = ibStreak(); sm.appendChild(el("div", "v2n", "🔥 " + st + " يوم متتالي أكملت فيه كل عباداتك"));
+    viewEl.appendChild(sm);
+    if (day !== today) { var bt = el("button", "chip", "⟵ العودة لليوم"); bt.onclick = function () { ibSel = null; renderIbadat(); }; viewEl.appendChild(bt); }
+    var box = el("div", "ibl"); viewEl.appendChild(box);
+    function again() { renderIbadat(); }
+    if (!list.length) box.appendChild(el("div", "empty", "ما أضفت عبادات بعد. اختر من الاقتراحات أو أضف عبادتك بنفسك."));
+    list.forEach(function (it) {
+      var w = el("div", "ibw"); w.appendChild(ibRow(day, it, again));
+      var e = el("button", "chip ibe", "✏️"); e.onclick = function () { ibEdit(it, again); }; w.appendChild(e); box.appendChild(w);
+    });
+    var add = el("button", "elbtn", "＋ أضف عبادة"); add.style.cssText = "width:100%;margin:10px 0"; add.onclick = function () { ibEdit(null, again); }; viewEl.appendChild(add);
+    var have = {}; list.forEach(function (it) { have[it.n] = 1; });
+    var rest = IB_SUG.filter(function (s) { return !have[s[0]]; });
+    if (rest.length) {
+      viewEl.appendChild(el("div", "v2lbl", "اقتراحات (اختيارية — اختر ما تريد فقط)"));
+      var sg = el("div", "v2chips");
+      rest.forEach(function (s) { var c = el("button", "chip", "＋ " + s[0]); c.onclick = function () { var l = ibList(); l.push({ id: "i" + uid(), n: s[0], tp: s[1], g: s[2], ts: Date.now() }); elJS("ibList", l); again(); }; sg.appendChild(c); });
+      viewEl.appendChild(sg);
+    }
+    // تقويم الشهر
+    var base = ibMon ? new Date(ibMon) : new Date(); base.setDate(1);
+    var cal = el("div", "elqc"), hd = el("div", "ibch"), pv = el("button", "chip", "›"), nx = el("button", "chip", "‹");
+    pv.onclick = function () { var m = new Date(base); m.setMonth(m.getMonth() - 1); ibMon = m.getTime(); renderIbadat(); };
+    nx.onclick = function () { var m = new Date(base); m.setMonth(m.getMonth() + 1); ibMon = m.getTime(); renderIbadat(); };
+    var MN = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
+    hd.appendChild(pv); hd.appendChild(el("b", null, MN[base.getMonth()] + " " + base.getFullYear())); hd.appendChild(nx); cal.appendChild(hd);
+    var g = el("div", "ibg7"), dim = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate(), fd = base.getDay(), full = 0, part = 0, i;
+    for (i = 0; i < fd; i++) g.appendChild(el("span", "ibd e"));
+    for (i = 1; i <= dim; i++) {
+      var dd = new Date(base.getFullYear(), base.getMonth(), i), ds = elDay(dd), fr = ibFrac(ds);
+      var cls = "ibd" + (fr === 1 ? " f4" : fr >= 0.5 ? " f3" : fr > 0 ? " f2" : fr === 0 ? " f1" : "") + (ds === today ? " ibtoday" : "") + (ds === day ? " ibsel" : "");
+      if (fr === 1) full++; else if (fr > 0) part++;
+      var cb = el("button", cls, String(i)); (function (s) { cb.onclick = function () { ibSel = s === today ? null : s; renderIbadat(); window.scrollTo(0, 0); }; })(ds); g.appendChild(cb);
+    }
+    cal.appendChild(g); cal.appendChild(el("div", "v2n", "أيام كاملة: " + full + " • أيام جزئية: " + part + " — اضغط على أي يوم لعرضه وتعديله"));
+    viewEl.appendChild(cal);
+  }
+  function homeIbadat() {
+    var list = ibList(), today = elDay(), w = el("div", "hmini");
+    var t = el("button", "hmt ibhd", "🕌 عباداتي اليوم"); t.onclick = function () { go({ type: "ibadat" }); }; w.appendChild(t);
+    if (!list.length) {
+      w.appendChild(el("div", "hmr", "دفترك الشخصي: اختر عباداتك بنفسك وتابعها يومياً."));
+      var b = el("button", "chip", "＋ ابدأ بإضافة عباداتك"); b.style.marginTop = "8px"; b.onclick = function () { go({ type: "ibadat" }); }; w.appendChild(b); return w;
+    }
+    var act = ibActive(today), done = act.filter(function (it) { return ibDone(today, it); }).length;
+    t.textContent = "🕌 عباداتي اليوم — " + done + " / " + act.length + (ibStreak() ? "  🔥 " + ibStreak() : "");
+    function rr() { var n = el("div"), p = w.parentNode; var nw = homeIbadat(); if (p) p.replaceChild(nw, w); }
+    act.slice(0, 6).forEach(function (it) { w.appendChild(ibRow(today, it, rr)); });
+    if (act.length > 6) { var mo = el("button", "chip", "عرض الكل (" + act.length + ")"); mo.onclick = function () { go({ type: "ibadat" }); }; w.appendChild(mo); }
+    return w;
   }
 
   function renderHomeCfg() {
