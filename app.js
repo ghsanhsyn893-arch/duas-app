@@ -366,7 +366,7 @@
 
   /* ---------------- النسخ الاحتياطي ---------------- */
   // يُنسخ تقدّمك وإعداداتك فقط (لا مفاتيح ولا كلمات سر ولا ذاكرة مؤقتة)
-  var BK_OK = /^(cfg|favs|hifz|tasbih|tsvib|hijriAdj|pins|lastrec|scanzoom|reads|lastItem|mine|tscustom|splitMode|splitLast|elFav|elProg|elBm|elFlag|elHist|elRead|elQuotes|elStat|elGoal|elLst|ibList|ibLog|rjS|elNotes|elGrp|elLog|elTm|homeCfg|elMode|elGlass|pos:.+|bm:.+)$/;
+  var BK_OK = /^(cfg|favs|hifz|tasbih|tsvib|hijriAdj|pins|lastrec|scanzoom|reads|lastItem|mine|tscustom|splitMode|splitLast|elFav|elProg|elBm|elFlag|elHist|elRead|elQuotes|elStat|elGoal|elLst|ibList|ibLog|rjS|prCity|elNotes|elGrp|elLog|elTm|homeCfg|elMode|elGlass|pos:.+|bm:.+)$/;
   function backupText() {
     var d = {};
     try {
@@ -468,6 +468,7 @@
     else if (v.type === "elibLists") renderElLists(v);
     else if (v.type === "elibQuotes") renderElQuotes();
     else if (v.type === "elibStats") renderElStats();
+    else if (v.type === "prayer") renderPrayer();
     else if (v.type === "rjourney") renderRjourney();
     else if (v.type === "ibadat") renderIbadat();
     else if (v.type === "elibNotes") renderElNotes(v);
@@ -492,7 +493,7 @@
     render(); window.scrollTo(0, 0);
   }
   function updateTabs() {
-    var v = stack[stack.length - 1], show = ["home", "lib", "elib", "elibDl", "elibFav", "elibQ", "elibLists", "elibQuotes", "elibStats", "elibNotes", "homeCfg", "ibadat", "rjourney", "listen", "favs", "cal", "tasbih", "hifz", "mine", "lat"].indexOf(v.type) >= 0;
+    var v = stack[stack.length - 1], show = ["home", "lib", "elib", "elibDl", "elibFav", "elibQ", "elibLists", "elibQuotes", "elibStats", "elibNotes", "homeCfg", "ibadat", "rjourney", "prayer", "listen", "favs", "cal", "tasbih", "hifz", "mine", "lat"].indexOf(v.type) >= 0;
     if (!tabsEl) {
       tabsEl = el("nav"); tabsEl.id = "tabs";
       var pill = el("div", "tpill");
@@ -1614,6 +1615,7 @@
         tools.appendChild(t);
       }
       tile("🕌", "عباداتي", ibList().length ? ibList().length + " عبادة" : "دفترك اليومي", function () { go({ type: "ibadat" }); });
+      tile("🕋", "مواقيت الصلاة", "والقبلة", function () { go({ type: "prayer" }); });
       tile("🧭", "رحلتي مع القراءة", elJ("rjS", []).length + " جلسة", function () { go({ type: "rjourney" }); });
       tile("📿", "المسبحة", "عدّاد التسبيح", function () { go({ type: "tasbih" }); });
       tile("🕋", "حفظ القرآن", "جدولك الخاص", function () { go({ type: "hifz" }); });
@@ -1624,6 +1626,7 @@
       applyOrd(tools, cfg.toolOrd);
       box.appendChild(tools);
           };
+      SEC.prayer = function () { box.appendChild(homePrayer()); };
       SEC.ibadat = function () { box.appendChild(homeIbadat()); };
       SEC.stats = function () { var w = homeStats(); if (w) box.appendChild(w); };
       SEC.quotes = function () { var w = homeQuotes(); if (w) box.appendChild(w); };
@@ -3529,7 +3532,7 @@
   }
 
   // ----- تخصيص الرئيسية -----
-  var HSEC = [["resume", "📖 تابع القراءة"], ["ibadat", "🕌 عباداتي اليوم"], ["daily", "✨ من أدعيتنا اليوم"], ["hadith", "🌿 حديث اليوم"], ["mine", "✍️ أذكاري"], ["stats", "📊 إنجازك اليوم"], ["quotes", "💬 آخر اقتباساتي"], ["notes", "📝 آخر ملاحظاتي"], ["dls", "📥 كتبي المنزّلة"], ["cats", "📂 الأقسام"], ["tools", "🧰 الأدوات"]];
+  var HSEC = [["resume", "📖 تابع القراءة"], ["prayer", "🕋 مواقيت الصلاة"], ["ibadat", "🕌 عباداتي اليوم"], ["daily", "✨ من أدعيتنا اليوم"], ["hadith", "🌿 حديث اليوم"], ["mine", "✍️ أذكاري"], ["stats", "📊 إنجازك اليوم"], ["quotes", "💬 آخر اقتباساتي"], ["notes", "📝 آخر ملاحظاتي"], ["dls", "📥 كتبي المنزّلة"], ["cats", "📂 الأقسام"], ["tools", "🧰 الأدوات"]];
   function homeCfg() {
     var c = elJ("homeCfg", null) || {}, ord = (c.order || []).filter(function (k) { return HSEC.some(function (s) { return s[0] === k; }); });
     HSEC.forEach(function (s) { if (ord.indexOf(s[0]) < 0) ord.push(s[0]); });
@@ -3895,6 +3898,99 @@
   (function () { var a = rjAct(); if (a && a.run) { a.acc += Math.max(0, ((a.hb || a.run) - a.run) / 1000); a.run = 0; rjSave(a); } })();
   document.addEventListener("visibilitychange", function () { if (document.hidden) rjPause(); rjTick(); });
   setInterval(rjTick, 1000);
+
+  // ===== مواقيت الصلاة والقبلة (حساب جعفري، بدون إنترنت) =====
+  var PR_CITIES = [["النجف الأشرف", 32.0, 44.33], ["كربلاء المقدسة", 32.616, 44.02], ["بغداد", 33.31, 44.37], ["الكاظمية", 33.38, 44.34], ["سامراء", 34.2, 43.87], ["الحلة", 32.48, 44.43], ["الكوفة", 32.03, 44.4], ["الديوانية", 31.99, 44.92], ["الكوت", 32.51, 45.82], ["العمارة", 31.84, 47.15], ["الناصرية", 31.05, 46.26], ["السماوة", 31.32, 45.28], ["البصرة", 30.5, 47.78], ["العمارة", 31.84, 47.15], ["الموصل", 36.34, 43.13], ["كركوك", 35.47, 44.39], ["أربيل", 36.19, 44.01], ["السليمانية", 35.56, 45.43], ["دهوك", 36.87, 42.99], ["الرمادي", 33.42, 43.3], ["تكريت", 34.6, 43.68], ["مشهد", 36.3, 59.6], ["قم", 34.64, 50.88], ["طهران", 35.69, 51.39], ["دمشق", 33.51, 36.29], ["بيروت", 33.89, 35.5], ["الكويت", 29.37, 47.98], ["المنامة", 26.23, 50.58], ["القطيف", 26.56, 50.0], ["مكة المكرمة", 21.42, 39.83], ["المدينة المنورة", 24.47, 39.61], ["لندن", 51.5, -0.12], ["ديترويت", 42.33, -83.05]];
+  function prRad(x) { return x * Math.PI / 180; }
+  function prFix(a, b) { a = a - b * Math.floor(a / b); return a < 0 ? a + b : a; }
+  function prCalc(d, lat, lng) {
+    var tz = -d.getTimezoneOffset() / 60, Y = d.getFullYear(), M = d.getMonth() + 1, D0 = d.getDate();
+    if (M <= 2) { Y -= 1; M += 12; }
+    var A = Math.floor(Y / 100), B = 2 - A + Math.floor(A / 4), jd0 = Math.floor(365.25 * (Y + 4716)) + Math.floor(30.6001 * (M + 1)) + D0 + B - 1524.5;
+    var jd = jd0 - lng / (15 * 24);
+    function S(x) { return Math.sin(prRad(x)); } function C(x) { return Math.cos(prRad(x)); }
+    function sunPos(j) {
+      var D = j - 2451545.0, g = prFix(357.529 + 0.98560028 * D, 360), q = prFix(280.459 + 0.98564736 * D, 360), L = prFix(q + 1.915 * S(g) + 0.020 * S(2 * g), 360), e = 23.439 - 0.00000036 * D;
+      var RA = prFix(Math.atan2(C(e) * S(L), C(L)) * 180 / Math.PI / 15, 24), dec = Math.asin(S(e) * S(L)) * 180 / Math.PI;
+      return [dec, q / 15 - RA];
+    }
+    function mid(t) { return prFix(12 - sunPos(jd + t)[1], 24); }
+    function ang(a, t, ccw) {
+      var dec = sunPos(jd + t)[0], v = (-S(a) - S(dec) * S(lat)) / (C(dec) * C(lat)); if (v > 1 || v < -1) return NaN;
+      var h = Math.acos(v) * 180 / Math.PI / 15; return mid(t) + (ccw ? -h : h);
+    }
+    var t = { fajr: 5 / 24, sunrise: 6 / 24, dhuhr: 12 / 24, sunset: 18 / 24, maghrib: 18 / 24 }, r = {}, k;
+    for (k = 0; k < 2; k++) {
+      r.fajr = ang(16, t.fajr, 1); r.sunrise = ang(0.833, t.sunrise, 1); r.dhuhr = mid(t.dhuhr); r.sunset = ang(0.833, t.sunset, 0); r.maghrib = ang(4, t.maghrib, 0);
+      for (var n in t) t[n] = r[n] / 24;
+    }
+    var off = tz - lng / 15; for (var m in r) r[m] += off;
+    r.dhuhr += 2 / 60;
+    var nf = r.fajr + 24; r.midnight = r.sunset + (nf - r.sunset) / 2;
+    return r;
+  }
+  function prFmt(h) {
+    if (isNaN(h)) return "—"; h = prFix(h + 0.5 / 60, 24); var H = Math.floor(h), m = Math.floor((h - H) * 60), ap = H >= 12 ? "م" : "ص", hh = H % 12 || 12;
+    return hh + ":" + ("0" + m).slice(-2) + " " + ap;
+  }
+  function prQibla(lat, lng) {
+    var p1 = prRad(lat), p2 = prRad(21.4225), dl = prRad(39.8262 - lng);
+    return prFix(Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) * 180 / Math.PI, 360);
+  }
+  var PR_LIST = [["fajr", "الفجر", "🌌"], ["sunrise", "الشروق", "🌅"], ["dhuhr", "الظهر", "☀️"], ["sunset", "الغروب", "🌇"], ["maghrib", "المغرب", "🌆"], ["midnight", "منتصف الليل الشرعي", "🌙"]];
+  function prCity() { return elJ("prCity", null); }
+  function prNext(c) {
+    var now = new Date(), t = prCalc(now, c[1], c[2]), cur = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600, i, order = ["fajr", "sunrise", "dhuhr", "sunset", "maghrib"];
+    for (i = 0; i < order.length; i++) if (t[order[i]] > cur) return { k: order[i], t: t[order[i]], in: (t[order[i]] - cur) * 3600 };
+    var tm = new Date(now.getTime() + 864e5), t2 = prCalc(tm, c[1], c[2]); return { k: "fajr", t: t2.fajr, in: (t2.fajr + 24 - cur) * 3600 };
+  }
+  function prName(k) { for (var i = 0; i < PR_LIST.length; i++) if (PR_LIST[i][0] === k) return PR_LIST[i][1]; return k; }
+  var prDay = 0, prTimer = null;
+  function renderPrayer() {
+    titleEl.textContent = "مواقيت الصلاة";
+    viewEl.innerHTML = "";
+    var c = prCity();
+    viewEl.appendChild(el("div", "bigh", "مواقيت الصلاة")); viewEl.appendChild(el("div", "bigs", "حساب جعفري بدون إنترنت — بتوقيت جهازك"));
+    var sel = el("select", "search"); sel.style.margin = "8px 0";
+    var o0 = el("option", null, "— اختر مدينتك —"); o0.value = ""; sel.appendChild(o0);
+    PR_CITIES.forEach(function (x, i) { var o = el("option", null, x[0]); o.value = String(i); if (c && c[0] === x[0]) o.selected = true; sel.appendChild(o); });
+    var oc = el("option", null, "✏️ إحداثيات يدوية…"); oc.value = "c"; sel.appendChild(oc);
+    sel.onchange = function () {
+      if (sel.value === "c") { var la = parseFloat(prompt("خط العرض (مثال 32.0)")), lo = parseFloat(prompt("خط الطول (مثال 44.33)")); if (isNaN(la) || isNaN(lo) || Math.abs(la) > 66 || Math.abs(lo) > 180) return toast("إحداثيات غير صحيحة"); elJS("prCity", ["موقعي", la, lo]); }
+      else if (sel.value !== "") elJS("prCity", PR_CITIES[+sel.value]);
+      renderPrayer();
+    };
+    viewEl.appendChild(sel);
+    if (!c) { viewEl.appendChild(el("div", "empty", "اختر مدينتك لتظهر مواقيت الصلاة واتجاه القبلة.")); return; }
+    var nx = prNext(c), hero = el("div", "rjhero");
+    hero.appendChild(el("div", "rjh2", "الصلاة القادمة — " + c[0])); hero.appendChild(el("div", "rjh1", prName(nx.k) + "  " + prFmt(nx.t)));
+    var cd = el("div", "rjh2", ""); function tick() { var n = prNext(c); cd.textContent = "بعد " + fmtDur(n.in); } tick(); hero.appendChild(cd); viewEl.appendChild(hero);
+    if (prTimer) clearInterval(prTimer); prTimer = setInterval(function () { if (!cd.isConnected) { clearInterval(prTimer); prTimer = null; return; } tick(); }, 1000);
+    var d = new Date(); d.setDate(d.getDate() + prDay);
+    var nav = el("div", "ibch"), pv = el("button", "chip", "›"), nxb = el("button", "chip", "‹");
+    pv.onclick = function () { prDay--; renderPrayer(); }; nxb.onclick = function () { prDay++; renderPrayer(); };
+    nav.appendChild(pv); nav.appendChild(el("b", null, prDay === 0 ? "اليوم — " + fmtDate(d) : fmtDate(d))); nav.appendChild(nxb); viewEl.appendChild(nav);
+    var t = prCalc(d, c[1], c[2]), box = el("div", "elqc");
+    PR_LIST.forEach(function (x) {
+      var r = el("div", "prr" + (prDay === 0 && nx.k === x[0] ? " nx" : "")); r.appendChild(el("span", "pri", x[2])); r.appendChild(el("span", "prn", x[1])); r.appendChild(el("span", "prt", prFmt(t[x[0]]))); box.appendChild(r);
+    });
+    viewEl.appendChild(box);
+    var q = prQibla(c[1], c[2]), qc = el("div", "elqc prq"), ar = el("div", "prar", "➤");
+    qc.appendChild(el("div", "elqx", "🕋 اتجاه القبلة")); qc.appendChild(ar);
+    var dirs = ["شمال", "شمال شرق", "شرق", "جنوب شرق", "جنوب", "جنوب غرب", "غرب", "شمال غرب"];
+    var info = el("div", "v2n", Math.round(q) + "° من الشمال (" + dirs[Math.round(q / 45) % 8] + ") — ضع الهاتف أفقياً وحرّكه ليدور السهم"); qc.appendChild(info); viewEl.appendChild(qc);
+    var base = q - 90; ar.style.transform = "rotate(" + base + "deg)";
+    function ori(e) { var h = e.webkitCompassHeading != null ? e.webkitCompassHeading : (e.alpha != null ? 360 - e.alpha : null); if (h == null) return; ar.style.transform = "rotate(" + (q - h - 90) + "deg)"; }
+    window.removeEventListener("deviceorientationabsolute", window.__prOri); window.removeEventListener("deviceorientation", window.__prOri);
+    window.__prOri = function (e) { if (!ar.isConnected) { window.removeEventListener("deviceorientationabsolute", window.__prOri); window.removeEventListener("deviceorientation", window.__prOri); return; } ori(e); };
+    window.addEventListener("deviceorientationabsolute", window.__prOri); window.addEventListener("deviceorientation", window.__prOri);
+    viewEl.appendChild(el("div", "v2n", "الأوقات تقريبية بحساب فلكي (الفجر 16°، المغرب 4° تحت الأفق) وقد تختلف دقيقة أو دقيقتين عن التقويم المحلي. احتط للصلاة بدقيقة."));
+  }
+  function homePrayer() {
+    var c = prCity(), w = el("div", "hmini"), t = el("button", "hmt ibhd", "🕌 مواقيت الصلاة"); t.onclick = function () { go({ type: "prayer" }); }; w.appendChild(t);
+    if (!c) { w.appendChild(el("div", "hmr", "اختر مدينتك لتظهر مواقيت الصلاة واتجاه القبلة.")); return w; }
+    var n = prNext(c); w.appendChild(el("div", "hmr", "الصلاة القادمة: " + prName(n.k) + " — " + prFmt(n.t) + "  (بعد " + fmtDurAr(n.in).replace(/ \d+ ث$/, "") + ")")); w.onclick = function () { go({ type: "prayer" }); }; return w;
+  }
 
   function renderHomeCfg() {
     titleEl.textContent = "تخصيص الرئيسية";

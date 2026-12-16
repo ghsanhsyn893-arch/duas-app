@@ -902,3 +902,10 @@ button{touch-action:manipulation}
 .rjrow{display:flex;justify-content:center;gap:18px;color:var(--muted);font-size:14px}
 :root[data-theme="dark"] .rjt{background:linear-gradient(135deg,#16231d,#112019);border-color:#27392f;box-shadow:none}
 :root[data-theme="dark"] .rjn{color:#f3e2b3}
+
+/* prayer */
+.prr{display:flex;align-items:center;gap:10px;padding:11px 8px;border-bottom:1px solid #e3efe8;border-radius:12px}
+.prr:last-child{border:0}.prr.nx{background:#dff1e6;font-weight:800}
+.pri{font-size:22px}.prn{flex:1;font-size:16px;font-weight:700}.prt{font-size:18px;font-weight:800;color:var(--brand);direction:rtl}
+.prq{text-align:center}.prar{font-size:64px;color:var(--gold);line-height:1;margin:12px auto;transition:transform .2s;display:inline-block}
+:root[data-theme="dark"] .prr{border-color:#27392f}:root[data-theme="dark"] .prr.nx{background:#1f3329}:root[data-theme="dark"] .prt{color:#f3e2b3}
