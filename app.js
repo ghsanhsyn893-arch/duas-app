@@ -1621,7 +1621,14 @@
       SEC.notes = function () { var w = homeNotes(); if (w) box.appendChild(w); };
       SEC.dls = function () { var w = homeDls(); if (w) box.appendChild(w); };
       var SKIP = { hadith: 1, stats: 1, quotes: 1, notes: 1, dls: 1 };
-      cfg.order.forEach(function (k) { if (cfg.hide[k] || (cfg.mode === "focus" && SKIP[k]) || !SEC[k]) return; SEC[k](); });
+      cfg.order.forEach(function (k) {
+        if (cfg.hide[k] || (cfg.mode === "focus" && SKIP[k]) || !SEC[k]) return;
+        var n0 = box.children.length; SEC[k]();
+        if (box.children.length === n0) return;
+        var w = el("div", "hsec"); w.setAttribute("data-k", k);
+        var kids = [].slice.call(box.children, n0); box.appendChild(w); kids.forEach(function (c) { w.appendChild(c); });
+      });
+      homeDrag(box, cfg);
       var cz = el("button", "chip hcust", "⚙ تخصيص الرئيسية"); cz.onclick = function () { go({ type: "homeCfg" }); };
       box.appendChild(cz);
 }
@@ -3541,6 +3548,61 @@
     ids.forEach(function (id) { var c = el("button", "elsc"), cw = el("div", "elscw"); cw.appendChild(elCover(d[id].c)); c.appendChild(cw); c.appendChild(el("div", "elsct", d[id].t)); c.onclick = function () { elOpen(id); }; sc.appendChild(c); });
     w.appendChild(sc); return w;
   }
+
+  // سحب أقسام الرئيسية بالضغط المطوّل
+  function homeDrag(box, cfg) {
+    var secs = function () { return [].slice.call(box.querySelectorAll(":scope > .hsec")); };
+    if (secs().length < 2) return;
+    var hint = el("div", "hhint", "💡 اضغط مطوّلاً على أي قسم ثم اسحبه لمكانٍ آخر"); box.appendChild(hint);
+    var tm = null, act = null, sx = 0, sy = 0, grab = 0, lastY = 0, raf = 0, swallow = false;
+    function clear() { if (tm) { clearTimeout(tm); tm = null; } }
+    function layoutTop(w) { var t = w.style.transform; w.style.transform = "none"; var r = w.getBoundingClientRect().top; w.style.transform = t; return r; }
+    function place(y) { if (!act) return; act.style.transform = "translateY(" + (y - grab - layoutTop(act)) + "px)"; }
+    function reorder(y) {
+      var list = secs().filter(function (x) { return x !== act; });
+      for (var i = 0; i < list.length; i++) {
+        var r = list[i].getBoundingClientRect();
+        if (y < r.top + r.height / 2) { if (act.nextSibling !== list[i]) box.insertBefore(act, list[i]); return; }
+      }
+      var lastS = list[list.length - 1]; if (lastS && lastS.nextSibling !== act) box.insertBefore(act, hint);
+    }
+    function loop() {
+      if (!act) return;
+      if (lastY < 90) window.scrollBy(0, -12); else if (lastY > window.innerHeight - 120) window.scrollBy(0, 12);
+      reorder(lastY); place(lastY); raf = requestAnimationFrame(loop);
+    }
+    function finish() {
+      clear(); if (!act) return;
+      cancelAnimationFrame(raf); var a = act; act = null;
+      a.style.transform = ""; a.classList.remove("hdrag"); box.classList.remove("hdragging");
+      var vis = secs().map(function (x) { return x.getAttribute("data-k"); }), i = 0;
+      var ord = cfg.order.map(function (k) { return vis.indexOf(k) >= 0 ? vis[i++] : k; });
+      elJS("homeCfg", { order: ord, hide: cfg.hide, mode: cfg.mode });
+      swallow = true; setTimeout(function () { swallow = false; }, 350);
+    }
+    box.addEventListener("click", function (e) { if (swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
+    box.addEventListener("touchmove", function (e) { if (act) e.preventDefault(); }, { passive: false });
+    box.addEventListener("contextmenu", function (e) { if (act || tm) e.preventDefault(); });
+    box.addEventListener("pointerdown", function (e) {
+      if (act || (e.pointerType === "mouse" && e.button !== 0)) return;
+      var w = e.target.closest ? e.target.closest(".hsec") : null; if (!w || w.parentNode !== box) return;
+      sx = e.clientX; sy = e.clientY; clear(); var pid = e.pointerId;
+      tm = setTimeout(function () {
+        try { box.setPointerCapture(pid); } catch (x) {}
+        tm = null; act = w; lastY = sy; grab = sy - w.getBoundingClientRect().top;
+        w.classList.add("hdrag"); box.classList.add("hdragging");
+        try { navigator.vibrate && navigator.vibrate(18); } catch (x) {}
+        loop();
+      }, 420);
+    });
+    box.addEventListener("pointermove", function (e) {
+      if (act) { lastY = e.clientY; e.preventDefault(); return; }
+      if (tm && (Math.abs(e.clientX - sx) > 9 || Math.abs(e.clientY - sy) > 9)) clear();
+    });
+    ["pointerup", "pointercancel"].forEach(function (n) { box.addEventListener(n, finish); });
+    box.addEventListener("pointerleave", function () { if (!act) clear(); });
+  }
+
   function renderHomeCfg() {
     titleEl.textContent = "تخصيص الرئيسية";
     viewEl.innerHTML = "";

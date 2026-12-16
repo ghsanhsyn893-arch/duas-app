@@ -847,3 +847,10 @@ button{touch-action:manipulation}
 .v2ht{flex:1;text-align:right;background:none;border:0;font:inherit;font-size:16px;font-weight:700;color:var(--ink)}
 :root[data-theme="dark"] .v2hr{background:#16231d;border-color:#27392f}
 :root[data-theme="dark"] .v2box,:root[data-theme="dark"] .v2rev{color:#222}
+
+.hsec{position:relative;transition:transform .15s ease}
+.hsec.hdrag{z-index:30;transition:none;transform-origin:center;box-shadow:0 14px 34px rgba(0,0,0,.28);border-radius:24px;opacity:.97;background:rgba(255,255,255,.92);outline:2px dashed var(--gold);outline-offset:4px}
+:root[data-theme="dark"] .hsec.hdrag{background:rgba(17,32,25,.95)}
+.hdragging{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.hdragging .hsec:not(.hdrag){opacity:.8}
+.hhint{text-align:center;font-size:13px;color:var(--muted);margin:16px 0 0}
