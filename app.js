@@ -2640,8 +2640,8 @@
     var night = elJ("elNight", false), zoom = 1;
     var tb = el("div", "elrtb"), box = el("div", "elpdf"), info = el("div", "elpg", ""), wrapS = el("div", "elpscroll");
     function tbtn(t, f) { var x = el("button", "elrb2", t); x.onclick = f; tb.appendChild(x); return x; }
-    var holders = [], N = 0, curPage = 1;
-    function goPage(n) { n = Math.max(1, Math.min(N, n)); var h = holders[n - 1]; if (h) window.scrollTo(0, h.el.getBoundingClientRect().top + (window.pageYOffset || 0) - barH() - 8); }
+    var holders = [], N = 0, curPage = 1, flipOn = false, flipCur = 1, flipFn = null, setFlipFn = null;
+    function goPage(n) { n = Math.max(1, Math.min(N, n)); if (flipOn && flipFn) return flipFn(n, 0); var h = holders[n - 1]; if (h) window.scrollTo(0, h.el.getBoundingClientRect().top + (window.pageYOffset || 0) - barH() - 8); }
     tbtn("↦ صفحة", function () { var n = parseInt(prompt("رقم الصفحة (1 - " + N + ")", curPage), 10); if (n) goPage(n); });
     var bmb = tbtn("🔖", function () {
       var all = elBmAll(), l = all[key] || [], i = l.indexOf(curPage);
@@ -2798,6 +2798,7 @@
       qi.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); qi.blur(); run(); } };
       bx.appendChild(qi); bx.appendChild(out); bx.appendChild(cl); ov.appendChild(bx); document.body.appendChild(ov); qi.focus();
     });
+    tbtn("📖", function () { if (!setFlipFn) return toast("انتظر فتح الكتاب"); setFlipFn(!flipOn); toast(flipOn ? "وضع تقليب الصفحات (اسحب يميناً/يساراً أو المس الحافة)" : "وضع التمرير"); });
     tbtn("＋", function () { setZoom(zoom + 0.25); });
     tbtn("－", function () { setZoom(zoom - 0.25); });
     viewEl.appendChild(tb); wrapS.appendChild(box); viewEl.appendChild(wrapS); viewEl.appendChild(info);
@@ -2818,10 +2819,14 @@
     wrapS.addEventListener("touchend", function (e) {
       if (!tt0 || e.changedTouches.length !== 1) return;
       var t = e.changedTouches[0];
-      if (Date.now() - tt0 < 300 && Math.abs(t.clientX - tx0) < 10 && Math.abs(t.clientY - ty0) < 10) document.body.classList.toggle("elfs");
+      if (Date.now() - tt0 < 300 && Math.abs(t.clientX - tx0) < 10 && Math.abs(t.clientY - ty0) < 10) tapAt(t.clientX);
     }, { passive: true });
-    wrapS.addEventListener("click", function (e) { if (e.pointerType === "mouse" || (e.detail && !("ontouchstart" in window))) document.body.classList.toggle("elfs"); });
-    function setZoom(z) { zoom = Math.max(1, Math.min(3, Math.round(z * 4) / 4)); box.style.width = (zoom * 100) + "%"; redrawAll(); toast("التكبير " + Math.round(zoom * 100) + "٪"); }
+    function tapAt(x) {
+      if (flipOn && !hlOn && zoom === 1 && flipFn) { var w = window.innerWidth; if (x < w * 0.3) return flipFn(flipCur + 1, 1); if (x > w * 0.7) return flipFn(flipCur - 1, -1); }
+      document.body.classList.toggle("elfs");
+    }
+    wrapS.addEventListener("click", function (e) { if (e.pointerType === "mouse" || (e.detail && !("ontouchstart" in window))) tapAt(e.clientX); });
+    function setZoom(z) { zoom = Math.max(1, Math.min(3, Math.round(z * 4) / 4)); box.classList.toggle("fz", zoom > 1); box.style.width = (zoom * 100) + "%"; redrawAll(); toast("التكبير " + Math.round(zoom * 100) + "٪"); }
     box.textContent = "⏳ جاري فتح الكتاب…";
     Promise.all([elPdfLib(), elPdfUrl(key)]).then(function (a) {
       var u = function (dd) { return new URL("./pdfjs/" + dd + "/", document.baseURI).href; };
@@ -2864,6 +2869,7 @@
       };
       function upd() {
         var mid = window.innerHeight / 2, cur = 1;
+        if (flipOn) cur = flipCur; else
         for (var j = 0; j < holders.length; j++) { var r = holders[j].el.getBoundingClientRect(); if (r.top <= mid) cur = j + 1; else break; }
         curPage = cur; var spp = rjSpp(), rem = N - cur;
         info.textContent = "ص " + cur + " / " + N + (spp && rem > 0 ? " • متبقي للكتاب ≈ " + fmtRem(rem * spp) : rem <= 0 ? " • 🎉 النهاية" : "");
@@ -2876,6 +2882,24 @@
       }, 1200); };
       window.addEventListener("scroll", window.__elOnScroll, { passive: true });
       upd();
+      flipFn = function (n, dir) {
+        n = Math.max(1, Math.min(N, n)); if (n === flipCur && holders[n - 1].el.classList.contains("cur")) return;
+        holders.forEach(function (h) { h.el.classList.remove("cur", "tn", "tp"); });
+        var h = holders[n - 1]; flipCur = n; h.el.classList.add("cur"); if (dir) h.el.classList.add(dir > 0 ? "tn" : "tp");
+        draw(h); window.scrollTo(0, 0); window.__elOnScroll();
+      };
+      setFlipFn = function (on) {
+        flipOn = on; elJS("elFlip", on); box.classList.toggle("flip", on); document.body.classList.toggle("elflip", on);
+        if (on) { flipFn(curPage, 0); } else { holders.forEach(function (h) { h.el.classList.remove("cur", "tn", "tp"); }); redrawAll(); setTimeout(function () { goPage(flipCur); }, 120); }
+      };
+      var fx0 = 0, fy0 = 0, fok = false;
+      wrapS.addEventListener("pointerdown", function (e) { fx0 = e.clientX; fy0 = e.clientY; fok = flipOn && !hlOn && zoom === 1; });
+      wrapS.addEventListener("pointerup", function (e) {
+        if (!fok) return; fok = false; var dx = e.clientX - fx0, dy = e.clientY - fy0;
+        if (Math.abs(dx) > 55 && Math.abs(dy) < Math.abs(dx) * 0.6) { if (dx > 0) flipFn(flipCur + 1, 1); else flipFn(flipCur - 1, -1); }
+      });
+      document.addEventListener("keydown", function kd(e) { if (!viewEl.contains(wrapS)) { document.removeEventListener("keydown", kd); return; } if (!flipOn) return; if (e.key === "ArrowLeft") flipFn(flipCur + 1, 1); else if (e.key === "ArrowRight") flipFn(flipCur - 1, -1); });
+      if (elJ("elFlip", false)) { curPage = flipCur = 1; setFlipFn(true); var sp0 = (elProgAll()[key] || {}).page; if (sp0 > 1) setTimeout(function () { flipFn(sp0, 0); }, 150); }
       // استرجاع آخر صفحة
       var sp = (elProgAll()[key] || {}).page; if (sp > 1) setTimeout(function () { goPage(sp); }, 120);
       // قرص بالإصبعين للتكبير

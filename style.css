@@ -918,3 +918,14 @@ button{touch-action:manipulation}
 .elpdf.mint{background:#d5e9dc}.elpdf.mint .elpage{background:#e3f1e8}.elpdf.mint canvas{filter:sepia(.15) hue-rotate(50deg) saturate(.8) brightness(.97)}
 .elpdf.gray{background:#cfd3d6}.elpdf.gray .elpage{background:#e4e6e8}.elpdf.gray canvas{filter:grayscale(1) contrast(.95) brightness(.96)}
 .elpdf.amber{background:#1a1208}.elpdf.amber .elpage{background:#120c04}.elpdf.amber canvas{filter:invert(1) hue-rotate(180deg) sepia(.6) brightness(.8)}
+
+/* page flip mode */
+.elpdf.flip .elpage{display:none}
+.elpdf.flip .elpage.cur{display:block;height:calc(100vh - 150px);width:auto;max-width:100%;margin:0 auto;box-shadow:0 4px 18px rgba(0,0,0,.35),inset 8px 0 14px -10px rgba(0,0,0,.35);perspective:none}
+.elpdf.flip .elpage.cur canvas{height:100%;width:auto;max-width:100%;margin:0 auto}
+.elpdf.flip.fz .elpage.cur{height:auto;width:100%}.elpdf.flip.fz .elpage.cur canvas{width:100%;height:auto}
+.elpdf.flip{perspective:1400px;overflow:hidden}
+.elpdf.flip .elpage.tn{transform-origin:left center;animation:pgn .38s ease-out}
+.elpdf.flip .elpage.tp{transform-origin:right center;animation:pgp .38s ease-out}
+@keyframes pgn{from{transform:rotateY(68deg);filter:brightness(.6)}to{transform:none;filter:none}}
+@keyframes pgp{from{transform:rotateY(-68deg);filter:brightness(.6)}to{transform:none;filter:none}}
