@@ -366,7 +366,7 @@
 
   /* ---------------- النسخ الاحتياطي ---------------- */
   // يُنسخ تقدّمك وإعداداتك فقط (لا مفاتيح ولا كلمات سر ولا ذاكرة مؤقتة)
-  var BK_OK = /^(cfg|favs|hifz|tasbih|tsvib|hijriAdj|pins|lastrec|scanzoom|reads|lastItem|mine|tscustom|splitMode|splitLast|elFav|elProg|elBm|elFlag|elHist|elRead|elQuotes|elStat|elGoal|elLst|ibList|ibLog|rjS|prCity|elHl|elHlC|elHlT|elNotes|elGrp|elLog|elTm|homeCfg|elMode|elGlass|pos:.+|bm:.+)$/;
+  var BK_OK = /^(cfg|favs|hifz|tasbih|tsvib|hijriAdj|pins|lastrec|scanzoom|reads|lastItem|mine|tscustom|splitMode|splitLast|elFav|elProg|elBm|elFlag|elHist|elRead|elQuotes|elStat|elGoal|elLst|ibList|ibLog|rjS|prCity|abLib|abProg|elHl|elHlC|elHlT|elNotes|elGrp|elLog|elTm|homeCfg|elMode|elGlass|pos:.+|bm:.+)$/;
   function backupText() {
     var d = {};
     try {
@@ -864,7 +864,7 @@
     var p = a.play(); if (p && p.catch) p.catch(function () { toast("تعذّر التشغيل، تحقق من الإنترنت"); });
     var ms = navigator.mediaSession; if (!ms) return;
     try {
-      ms.metadata = new MediaMetadata({ title: o.title, artist: o.artist, album: "القرآن الكريم",
+      ms.metadata = new MediaMetadata({ title: o.title, artist: o.artist, album: o.album || "القرآن الكريم",
         artwork: [{ src: BASE + "covers/quran.jpg", sizes: "260x366", type: "image/jpeg" }] });
       ms.setActionHandler("play", function () { a.play(); });
       ms.setActionHandler("pause", function () { a.pause(); });
@@ -986,31 +986,149 @@
 
 
   /* شاشة الاستماع: اختيار بين القرآن واللطميات */
+  /* ===== الكتب المسموعة ===== */
+  var abUrl = null;
+  function abLib() { return elJ("abLib", []); }
+  function abCat() { var d = window.DATA && window.DATA.audiobooks; return Array.isArray(d) ? d : []; }
+  function abAll() { return abCat().concat(abLib()); }
+  function abSize(b) { var s = 0; b.ch.forEach(function (c) { s += c.sz || 0; }); return s; }
+  function abMB(n) { return n >= 1073741824 ? (n / 1073741824).toFixed(1) + " غيغا" : Math.max(1, Math.round(n / 1048576)) + " ميغا"; }
+  function abPlay(b, i, fresh) {
+    var c = b.ch[i]; if (!c) return;
+    var pg = elJ("abProg", {}); pg[b.id] = i; elJS("abProg", pg);
+    function go1(src) {
+      playerLoad({
+        src: src, fresh: !!fresh, rk: "ab:" + b.id + ":" + i, album: b.t,
+        title: c.n + " (" + (i + 1) + "/" + b.ch.length + ")", artist: b.t + (b.r ? " — " + b.r : ""),
+        next: function () { if (i + 1 < b.ch.length) abPlay(b, i + 1, true); else toast("انتهى الكتاب 🤍"); },
+        prev: function () { if (i > 0) abPlay(b, i - 1, true); }
+      });
+      if (PL.a) PL.a.onerror = function () { toast("تعذّر تشغيل الملف. تحقق من الإنترنت."); };
+    }
+    if (b.rem) { var u = httpsOnly(c.u); if (!u) return toast("رابط غير صالح"); go1(u); return; }
+    idbDo("readonly", function (s) { return s.get(audKey("ab", b.id, i)); }).then(function (bl) {
+      if (!bl) return toast("ملف هذا الفصل مفقود، أعد إضافة الكتاب");
+      if (abUrl) { try { URL.revokeObjectURL(abUrl); } catch (e) {} }
+      abUrl = URL.createObjectURL(bl); go1(abUrl);
+    }, function () { toast("تعذّر فتح الملف"); });
+  }
+  function abDelete(b) {
+    var ops = b.ch.map(function (c, i) { return idbDo("readwrite", function (s) { return s.delete(audKey("ab", b.id, i)); }).catch(function () {}); });
+    return Promise.all(ops).then(function () {
+      elJS("abLib", abLib().filter(function (x) { return x.id !== b.id; }));
+      var pg = elJ("abProg", {}); delete pg[b.id]; elJS("abProg", pg);
+      try { var o = aposAll(); Object.keys(o).forEach(function (k) { if (k.indexOf("ab:" + b.id + ":") === 0) delete o[k]; }); localStorage.setItem("apos", JSON.stringify(o)); } catch (e) {}
+    });
+  }
+  function abAddDlg(done) {
+    var d = dlgBox("➕ كتاب مسموع جديد"), bx = d.bx;
+    var t = el("input", "search"); t.placeholder = "اسم الكتاب"; t.style.marginTop = "8px";
+    var r = el("input", "search"); r.placeholder = "اسم القارئ (اختياري)"; r.style.marginTop = "8px";
+    var f = document.createElement("input"); f.type = "file"; f.accept = "audio/*,.mp3,.m4a,.ogg,.wav"; f.multiple = true; f.style.display = "none";
+    var fb = el("button", "elbtn", "📂 اختيار ملفات الصوت من الجهاز"); fb.style.marginTop = "10px"; fb.onclick = function () { f.click(); };
+    var fl = el("div", "hint", "الفصول تترتّب حسب أسماء الملفات (مثلاً 01، 02، 03…)."); fl.style.margin = "6px 0";
+    f.onchange = function () { fl.textContent = f.files.length ? ("اخترت " + f.files.length + " ملف") : fl.textContent; if (f.files.length && !t.value.trim()) t.value = f.files[0].name.replace(/\.[^.]+$/, "").replace(/[\s_\-]*\d+\s*$/, ""); };
+    var ta = document.createElement("textarea"); ta.className = "search"; ta.rows = 4; ta.placeholder = "أو الصق روابط https مباشرة لملفات صوت، كل رابط بسطر (يمكن: اسم الفصل|الرابط)"; ta.style.marginTop = "6px"; ta.dir = "ltr";
+    var row = el("div", "elpb"); row.style.marginTop = "12px";
+    var ok = el("button", "elbtn", "حفظ"), no = el("button", "elbtn", "إلغاء"); row.appendChild(ok); row.appendChild(no);
+    no.onclick = function () { d.ov.remove(); };
+    [t, r, fb, f, fl, ta, row].forEach(function (c) { bx.appendChild(c); });
+    ok.onclick = function () {
+      var title = t.value.trim(); if (!title) return toast("اكتب اسم الكتاب");
+      var id = "u" + uid(), files = Array.prototype.slice.call(f.files || []);
+      if (files.length) {
+        files.sort(function (x, y) { return x.name.localeCompare(y.name, "ar", { numeric: true }); });
+        ok.disabled = true; no.disabled = true;
+        var ch = [], i = 0;
+        (function next() {
+          if (i >= files.length) {
+            var L = abLib(); L.push({ id: id, t: title, r: r.value.trim(), ch: ch, at: Date.now() }); elJS("abLib", L);
+            d.ov.remove(); toast("تمت إضافة الكتاب"); done(); return;
+          }
+          var fi = files[i]; ok.textContent = "جاري الحفظ " + (i + 1) + "/" + files.length;
+          idbDo("readwrite", function (s) { return s.put(fi, audKey("ab", id, i)); }).then(function () {
+            ch.push({ n: fi.name.replace(/\.[^.]+$/, ""), sz: fi.size || 0 }); i++; next();
+          }, function () {
+            toast("المساحة غير كافية أو فشل الحفظ"); ok.disabled = false; no.disabled = false; ok.textContent = "حفظ";
+            ch.forEach(function (c, k) { idbDo("readwrite", function (s) { return s.delete(audKey("ab", id, k)); }).catch(function () {}); });
+          });
+        })();
+        return;
+      }
+      var lines = ta.value.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean), ch2 = [];
+      lines.forEach(function (ln) {
+        var p = ln.indexOf("|"), nm = p > 0 ? ln.slice(0, p).trim() : "", u = httpsOnly(p > 0 ? ln.slice(p + 1).trim() : ln);
+        if (u) ch2.push({ n: nm || ("الفصل " + (ch2.length + 1)), u: u });
+      });
+      if (!ch2.length) return toast("اختر ملفات أو الصق روابط https صحيحة");
+      var L2 = abLib(); L2.push({ id: id, t: title, r: r.value.trim(), rem: true, ch: ch2, at: Date.now() }); elJS("abLib", L2);
+      d.ov.remove(); toast("تمت إضافة الكتاب"); done();
+    };
+  }
+  function renderAudioBooks(host) {
+    var box = el("div"); host.appendChild(box);
+    function draw(sel) {
+      box.textContent = "";
+      var pg = elJ("abProg", {});
+      if (sel) {
+        var back = el("button", "chip", "← الكتب"); back.onclick = function () { draw(); }; box.appendChild(back);
+        box.appendChild(el("div", "fsec", sel.t + (sel.r ? " — " + sel.r : "")));
+        var wrap = el("div", "list");
+        sel.ch.forEach(function (c, i) {
+          var row = el("div", "hf-row"), pl = el("button", "chip hf-yes", pg[sel.id] === i ? "⏵" : "▶"), mid = el("div", "hf-mid");
+          pl.onclick = function () { abPlay(sel, i, false); };
+          mid.appendChild(el("div", "hf-t", (i + 1) + ". " + c.n + (c.sz ? " · " + abMB(c.sz) : "")));
+          row.appendChild(pl); row.appendChild(mid); wrap.appendChild(row);
+        });
+        box.appendChild(wrap); return;
+      }
+      var add = el("button", "chip hf-yes", "➕ إضافة كتاب مسموع"); add.onclick = function () { abAddDlg(draw); }; box.appendChild(add);
+      var all = abAll();
+      if (!all.length) { var h = el("div", "hint", "ما عندك كتب مسموعة بعد.\nأضف ملفات صوت (mp3…) من جهازك فتنحفظ داخل التطبيق وتشتغل بدون إنترنت، أو الصق روابط مباشرة. التطبيق يكمل من وين وقفت، وفيه سرعة ومؤقّت نوم."); h.style.cssText = "white-space:pre-line;margin:14px 4px;line-height:1.8"; box.appendChild(h); return; }
+      all.forEach(function (b) {
+        var card = el("div", "card"); card.style.marginTop = "10px";
+        card.appendChild(el("div", "hf-t", "🎧 " + b.t));
+        var sub = (b.r ? b.r + " · " : "") + b.ch.length + " فصل" + (b.rem ? " · إنترنت" : (" · " + abMB(abSize(b))));
+        card.appendChild(el("div", "hint", sub));
+        var cur = pg[b.id] || 0, rw = el("div", "elpb"); rw.style.marginTop = "8px";
+        var go1 = el("button", "elbtn", cur > 0 ? "▶ تابع (فصل " + (cur + 1) + ")" : "▶ ابدأ"); go1.onclick = function () { abPlay(b, Math.min(cur, b.ch.length - 1), false); };
+        var ls = el("button", "elbtn", "الفصول"); ls.onclick = function () { draw(b); };
+        rw.appendChild(go1); rw.appendChild(ls);
+        if (abLib().some(function (x) { return x.id === b.id; })) {
+          var del = el("button", "elbtn danger", "🗑"); del.style.flex = "0 0 50px";
+          del.onclick = function () { if (confirm("حذف «" + b.t + "» وملفاته من التطبيق؟")) abDelete(b).then(function () { draw(); }); };
+          rw.appendChild(del);
+        }
+        card.appendChild(rw); box.appendChild(card);
+      });
+    }
+    draw();
+  }
   function renderListenHub(v) {
     titleEl.textContent = "🎧 الاستماع";
     var tab = v && v.rec ? "q" : (v && v.tab) || "";
     if (!tab) { try { tab = localStorage.getItem("listenTab") || "q"; } catch (e) { tab = "q"; } }
-    if (tab !== "l") tab = "q";
+    if (tab !== "l" && tab !== "b") tab = "q";
     var seg = el("div", "lseg"), ind = el("i", "lseg-i"); seg.appendChild(ind);
     var host = el("div");
-    var bq = el("button", "", "القرآن"), bl = el("button", "", "لطميات");
-    [bq, bl].forEach(function (b) { seg.appendChild(b); });
+    var bq = el("button", "", "القرآن"), bl = el("button", "", "لطميات"), bb = el("button", "", "كتب");
+    [bq, bl, bb].forEach(function (b) { seg.appendChild(b); });
     var cur = tab, sx = null, moved = false;
     seg.addEventListener("pointerdown", function (e) { sx = e.clientX; moved = false; });
     seg.addEventListener("pointermove", function (e) { if (sx !== null && Math.abs(e.clientX - sx) > 24) moved = true; });
     seg.addEventListener("pointerup", function (e) {
-      if (sx !== null && moved) { var dx = e.clientX - sx; var t = dx < 0 ? "l" : "q"; if (t !== cur) show(t); }
+      if (sx !== null && moved) { var dx = e.clientX - sx; var ord = ["q", "l", "b"], t = ord[Math.max(0, Math.min(2, ord.indexOf(cur) + (dx < 0 ? 1 : -1)))]; if (t !== cur) show(t); }
       sx = null;
     });
     seg.addEventListener("click", function (e) { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
     function show(t, vv) {
       try { localStorage.setItem("listenTab", t); } catch (e) {}
-      bq.className = t === "q" ? "on" : ""; bl.className = t === "l" ? "on" : ""; seg.setAttribute("data-t", t); cur = t;
+      bq.className = t === "q" ? "on" : ""; bl.className = t === "l" ? "on" : ""; bb.className = t === "b" ? "on" : ""; seg.setAttribute("data-t", t); cur = t;
       host.textContent = "";
-      if (t === "l") renderLat(host); else renderListen(vv || { type: "listen" }, host);
+      if (t === "l") renderLat(host); else if (t === "b") renderAudioBooks(host); else renderListen(vv || { type: "listen" }, host);
     }
     bq.onclick = function () { show("q"); };
-    bl.onclick = function () { show("l"); };
+    bl.onclick = function () { show("l"); }; bb.onclick = function () { show("b"); };
     viewEl.appendChild(seg); viewEl.appendChild(host);
     show(tab, v && v.rec ? v : null);
   }
