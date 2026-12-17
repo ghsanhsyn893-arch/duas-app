@@ -4901,18 +4901,33 @@
   // ===== تحديث التطبيق عبر GitHub =====
   var updInfo = null;
   function myBuild() { var n = parseInt(APP_BUILD, 10); return isNaN(n) ? 0 : n; }
+  var REL_PAGE = "https://github.com/ghsanhsyn893-arch/duas-app/releases/tag/latest-apk";
+  var REL_APK = "https://github.com/ghsanhsyn893-arch/duas-app/releases/download/latest-apk/duas-app.apk";
   function checkAppUpdate(cb) {
-    var ctrl = window.AbortController ? new AbortController() : null, tm = setTimeout(function () { if (ctrl) ctrl.abort(); }, 12000);
-    fetch(REL_API, { cache: "no-cache", headers: { Accept: "application/vnd.github+json" }, signal: ctrl ? ctrl.signal : undefined })
-      .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
-      .then(function (j) {
-        clearTimeout(tm);
-        var m = /build:(\d+)/.exec((j && j.body) || "") || /(\d+)/.exec((j && j.name) || ""), n = m ? parseInt(m[1], 10) : 0;
-        var a = (j.assets || []).filter(function (x) { return /\.apk$/i.test(x.name); })[0];
-        if (!n || !a) throw new Error("fmt");
-        updInfo = { n: n, url: a.browser_download_url, size: a.size || 0, newer: n > myBuild() };
-        cb(updInfo);
-      }).catch(function () { clearTimeout(tm); cb(null); });
+    function done(n, url, size) { if (!n) return false; updInfo = { n: n, url: url, size: size || 0, newer: n > myBuild() }; cb(updInfo); return true; }
+    function viaApi() {
+      var ctrl = window.AbortController ? new AbortController() : null, tm = setTimeout(function () { if (ctrl) ctrl.abort(); }, 12000);
+      return fetch(REL_API, { cache: "no-cache", headers: { Accept: "application/vnd.github+json" }, signal: ctrl ? ctrl.signal : undefined })
+        .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
+        .then(function (j) {
+          clearTimeout(tm);
+          var m = /build:(\d+)/.exec((j && j.body) || "") || /(\d+)/.exec((j && j.name) || ""), n = m ? parseInt(m[1], 10) : 0;
+          var a = (j.assets || []).filter(function (x) { return /\.apk$/i.test(x.name); })[0];
+          if (!n || !a) throw new Error("fmt");
+          return { n: n, url: a.browser_download_url, size: a.size || 0 };
+        }, function (e) { clearTimeout(tm); throw e; });
+    }
+    // بديل إذا فشل الـ API (مثلاً تجاوز حدّ الطلبات على شبكة مشتركة): نقرأ صفحة الإصدار عبر طلب الجهاز المباشر
+    function viaPage() {
+      var H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
+      if (!H || !H.get) return Promise.reject(new Error("nohttp"));
+      return H.get({ url: REL_PAGE, headers: { Accept: "text/html" }, connectTimeout: 12000, readTimeout: 12000 }).then(function (r) {
+        var t = String((r && r.data) || ""), m = /build\s+(\d+)/i.exec(t), n = m ? parseInt(m[1], 10) : 0;
+        if (!n) throw new Error("fmt");
+        return { n: n, url: REL_APK, size: 0 };
+      });
+    }
+    viaApi().catch(viaPage).then(function (x) { if (!done(x.n, x.url, x.size)) cb(null); }, function () { cb(null); });
   }
   function openApkUrl(u) {
     try { if (window.open(u, "_system")) return; } catch (e) {}
