@@ -2209,6 +2209,11 @@
       P.Filesystem.deleteFile({ path: path, directory: "DATA" }).then(viaHttp, viaHttp);
     });
   }
+  function scOpenKey(k, p) {
+    var a = k.slice(3).split("|"), b = findBook(a[0]), v = b && b.volumes.filter(function (x) { return x.id === a[1]; })[0];
+    if (!v) return toast("الكتاب غير متوفر");
+    go({ type: "vol", id: b.id, vol: v.id, jump: Math.max(0, Math.min(v.pages - 1, p2i(v, p))) });
+  }
   function elOpen(id) { go({ type: "elibPdf", id: id }); }
   function elRemove(id, done) {
     var P = elCap();
@@ -3530,7 +3535,7 @@
         var b1 = el("button", "chip", "نسخ"); b1.onclick = function () { copyText(full); };
         var b2 = el("button", "chip", "مشاركة"); b2.onclick = function () { elShareText(full); };
         var b3 = el("button", "chip", "✏️"); b3.onclick = function () { noteDlg({}, paint, n); };
-        var b4 = el("button", "chip", "📚 الكتاب"); b4.onclick = function () { if (elDls()[n.k]) elOpen(n.k); else toast("الكتاب غير منزّل — نزّله من سجل التنزيلات"); };
+        var b4 = el("button", "chip", "📚 الكتاب"); b4.onclick = function () { if (n.k.indexOf("sc:") === 0) return scOpenKey(n.k, n.p); if (elDls()[n.k]) elOpen(n.k); else toast("الكتاب غير منزّل — نزّله من سجل التنزيلات"); };
         var b5 = el("button", "chip", "🗑"); b5.onclick = function () { if (confirm("حذف الملاحظة؟")) { elJS("elNotes", elNotesAll().filter(function (z) { return z.id !== n.id; })); paint(); } };
         [b1, b2, b3, b4, b5].forEach(function (b) { r.appendChild(b); }); c.appendChild(r); box.appendChild(c);
       });
@@ -3541,7 +3546,7 @@
   // وقت القراءة
   setInterval(function () {
     try {
-      var t = stack[stack.length - 1]; if (!t || t.type !== "elibPdf" || document.hidden) return;
+      var t = stack[stack.length - 1]; if (!t || (t.type !== "elibPdf" && t.type !== "vol") || document.hidden) return;
       var m = elJ("elTm", {}), d = elDay(); m[d] = (m[d] || 0) + 10; elJS("elTm", m);
     } catch (e) {}
   }, 10000);
@@ -4624,6 +4629,7 @@
     };
   }
 
+  var scHook = null, scRem = null;
   function zoomGet() { try { return +localStorage.getItem("scanzoom") || 100; } catch (e) { return 100; } }
 
   function renderScan(v) {
@@ -4718,22 +4724,134 @@
       document.body.appendChild(sheetEl);
     };
 
+    // ===== أدوات القارئ (منقولة من المكتبة الإلكترونية) =====
+    var skey = "sc:" + book.id + "|" + vol.id, stitle = book.title + " – " + vol.title;
+    var SM = [["", "تلقائي (حسب السمة)"], ["sepia", "ورقي (مريح للعين)"], ["night", "ليلي"], ["mint", "أخضر هادئ"], ["gray", "رمادي"], ["amber", "ليلي دافئ"]];
+    var smode = elJ("scMode", 0); if (typeof smode !== "number" || smode < 0 || smode >= SM.length) smode = 0;
+    function scApply() { var b = elJ("scBright", 100); wrap.className = "scanbox" + (SM[smode][0] ? " sm-" + SM[smode][0] : "") + (hlOn ? " hlmode" : ""); wrap.style.filter = b < 100 ? "brightness(" + (b / 100) + ")" : ""; }
+    var HLC = [["#ffe135", "أصفر"], ["#5be38c", "أخضر"], ["#ff8fb8", "وردي"], ["#58c4ff", "أزرق"]], HLT = [["0.018", "رفيع"], ["0.027", "وسط"], ["0.045", "سميك"]];
+    var hlOn = false, hlCol = elJ("elHlC", 0), hlThk = elJ("elHlT", 1), hlStop = null;
+    function hlAll() { return elJ("elHl", {}); }
+    function hlOf() { return hlAll()[skey] || []; }
+    function hlSave(l) { var a = hlAll(); a[skey] = l; elJS("elHl", a); }
+    function hlPaint(i) {
+      var pe = pages[i]; if (!pe) return;
+      [].slice.call(pe.querySelectorAll(".elhl")).forEach(function (x) { x.remove(); });
+      hlOf().forEach(function (r) {
+        if (r.p !== i) return;
+        var o = el("div", "elhl" + (r.n ? " hn" : "")); o.style.cssText = "left:" + r.x * 100 + "%;top:" + r.y * 100 + "%;width:" + r.w * 100 + "%;height:" + r.h * 100 + "%;background:" + r.c;
+        o.onclick = function (e) { if (hlOn) return; e.stopPropagation(); hlEdit(r); };
+        pe.appendChild(o);
+      });
+    }
+    function hlEdit(r) {
+      var d3 = dlgBox("🖍 تظليل — ص " + i2p(vol, r.p)), bx3 = d3.bx, ta2 = el("textarea", "elqta"); ta2.rows = 4; ta2.placeholder = "ملاحظتك على هذا التظليل…"; ta2.value = r.n || ""; bx3.appendChild(ta2);
+      var cs = [r.c]; chipSet(bx3, HLC.map(function (c) { return [c[0], c[1]]; }), false, cs);
+      var sv2 = el("button", "elbtn", "حفظ"), dl2 = el("button", "elbtn danger", "🗑 حذف التظليل"), qt = el("button", "elbtn alt", "✂ حفظ ملاحظتي كاقتباس");
+      [sv2, qt, dl2].forEach(function (b) { b.style.cssText = "width:100%;margin-top:8px"; bx3.appendChild(b); });
+      sv2.onclick = function () { var l = hlOf(); l.forEach(function (z) { if (z.id === r.id) { z.n = ta2.value.trim().slice(0, 600); z.c = cs[0]; } }); hlSave(l); hlPaint(r.p); d3.ov.remove(); };
+      dl2.onclick = function () { hlSave(hlOf().filter(function (z) { return z.id !== r.id; })); hlPaint(r.p); d3.ov.remove(); };
+      qt.onclick = function () { var t2 = ta2.value.trim(); if (!t2) return toast("اكتب ملاحظة أولاً"); elQuoteAdd({ x: t2, n: "", t: stitle, a: book.author || "", p: i2p(vol, r.p), id: skey, g: [], tg: [], ts: Date.now() }); toast("حُفظ في اقتباساتي ✓"); };
+    }
+    function hlToggle(on) {
+      hlOn = on; wrap.style.touchAction = on ? "pan-y" : ""; scApply();
+      if (hlStop) { hlStop.remove(); hlStop = null; }
+      if (on) { hlStop = el("button", "chip on", "⏹ إنهاء التظليل"); hlStop.onclick = function () { hlToggle(false); toast("تم إيقاف التظليل"); }; tools.appendChild(hlStop); }
+    }
+    (function () {
+      var dn = null;
+      wrap.addEventListener("pointerdown", function (e) {
+        if (!hlOn || !e.target.closest) return; var pg = e.target.closest(".spage"); if (!pg || e.target.classList.contains("elhl")) return;
+        var r = pg.getBoundingClientRect(), th = parseFloat(HLT[hlThk][0]);
+        dn = { pg: pg, i: +pg.dataset.i, x0: (e.clientX - r.left) / r.width, y: Math.max(0, Math.min(1 - th, (e.clientY - r.top) / r.height - th / 2)), th: th, pv: el("div", "elhl pv") };
+        dn.pv.style.background = HLC[hlCol][0]; pg.appendChild(dn.pv);
+      });
+      wrap.addEventListener("pointermove", function (e) {
+        if (!dn) return; var r = dn.pg.getBoundingClientRect(), x1 = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), a = Math.min(dn.x0, x1), w = Math.abs(x1 - dn.x0);
+        dn.pv.style.cssText += ";left:" + a * 100 + "%;top:" + dn.y * 100 + "%;width:" + w * 100 + "%;height:" + dn.th * 100 + "%"; dn.a = a; dn.w = w;
+      });
+      function up() {
+        if (!dn) return; var o = dn; dn = null; o.pv.remove();
+        if (o.w > 0.04) { var l = hlOf(); l.push({ id: uid(), p: o.i, x: o.a, y: o.y, w: o.w, h: o.th, c: HLC[hlCol][0], n: "", ts: Date.now() }); hlSave(l); hlPaint(o.i); try { navigator.vibrate && navigator.vibrate(8); } catch (x) {} }
+      }
+      wrap.addEventListener("pointerup", up); wrap.addEventListener("pointercancel", function () { if (dn) { dn.pv.remove(); dn = null; } });
+    })();
+    function curPg() { return currentPos().ch; }
+    function openColors() {
+      var d2 = dlgBox("🎨 لون الصفحة والراحة"), bx2 = d2.bx;
+      chipSet(bx2, SM.map(function (m, i) { return [i, m[1]]; }), false, [smode], function (sel) { smode = sel[0]; elJS("scMode", smode); scApply(); });
+      bx2.appendChild(el("div", "v2lbl", "السطوع"));
+      var rg = el("input"); rg.type = "range"; rg.min = 30; rg.max = 100; rg.value = elJ("scBright", 100); rg.style.width = "100%"; rg.oninput = function () { elJS("scBright", +rg.value); scApply(); }; bx2.appendChild(rg);
+      bx2.appendChild(el("div", "v2n", "الصفحات مصوّرة، فحجم الخط يتحكم به التكبير (🔍+ 🔍−)."));
+      var ok = el("button", "elbtn", "تم"); ok.style.cssText = "width:100%;margin-top:10px"; ok.onclick = function () { d2.ov.remove(); }; bx2.appendChild(ok);
+    }
+    function openHl() {
+      var d4 = dlgBox("🖍 التظليل"), bx4 = d4.bx;
+      bx4.appendChild(el("div", "v2lbl", "اللون")); var c1 = [hlCol]; chipSet(bx4, HLC.map(function (c, i) { return [i, c[1]]; }), false, c1, function () { hlCol = c1[0]; elJS("elHlC", hlCol); });
+      bx4.appendChild(el("div", "v2lbl", "سماكة الشريط")); var t1 = [hlThk]; chipSet(bx4, HLT.map(function (c, i) { return [i, c[1]]; }), false, t1, function () { hlThk = t1[0]; elJS("elHlT", hlThk); });
+      bx4.appendChild(el("div", "v2n", "فعّل الوضع ثم اسحب بإصبعك أفقياً فوق السطر (التمرير العمودي يبقى شغال). اضغط على أي تظليل لإضافة ملاحظة أو تغيير لونه."));
+      var on = el("button", "elbtn", hlOn ? "⏹ إيقاف وضع التظليل" : "▶ تفعيل وضع التظليل"), ls = el("button", "elbtn alt", "📋 تظليلات هذا الكتاب (" + hlOf().length + ")");
+      on.style.cssText = ls.style.cssText = "width:100%;margin-top:10px";
+      on.onclick = function () { hlToggle(!hlOn); d4.ov.remove(); toast(hlOn ? "وضع التظليل مفعّل" : "تم إيقاف التظليل"); };
+      ls.onclick = function () {
+        d4.ov.remove(); var d5 = dlgBox("📋 تظليلاتي"), bx5 = d5.bx, l = hlOf().slice().sort(function (a, b) { return a.p - b.p || a.y - b.y; });
+        if (!l.length) bx5.appendChild(el("div", "empty", "لا توجد تظليلات بعد."));
+        l.forEach(function (r) { var b = el("button", "elbtn alt", "ص " + i2p(vol, r.p) + (r.n ? " — " + r.n.slice(0, 40) : "")); b.style.cssText = "width:100%;margin-top:6px;border-right:8px solid " + r.c; b.onclick = function () { d5.ov.remove(); jump(r.p); }; bx5.appendChild(b); });
+        var x5 = el("button", "elbtn", "إغلاق"); x5.style.cssText = "width:100%;margin-top:10px"; x5.onclick = function () { d5.ov.remove(); }; bx5.appendChild(x5);
+      };
+      bx4.appendChild(on); bx4.appendChild(ls);
+    }
+    function openQuote() {
+      var pn = i2p(vol, curPg()), ov = el("div", "elwarn"), bx = el("div", "elwbox"); ov.setAttribute("data-bk", "1");
+      bx.appendChild(el("div", "elwt", "✂ اقتباس من الصفحة " + pn));
+      var ta = el("textarea", "elqta"); ta.placeholder = "اكتب الاقتباس (الصفحة مصوّرة بلا نص)…"; ta.rows = 6;
+      var nt = el("input", "search"); nt.placeholder = "ملاحظتك (اختياري)"; nt.style.margin = "8px 0";
+      var sv = el("button", "elbtn", "حفظ الاقتباس"), cl = el("button", "elbtn alt", "إلغاء"); sv.style.cssText = cl.style.cssText = "width:100%;margin-top:6px";
+      bx.appendChild(ta); bx.appendChild(nt); var qgf = qForm(bx, {}); bx.appendChild(sv); bx.appendChild(cl); ov.appendChild(bx); document.body.appendChild(ov);
+      sv.onclick = function () {
+        var x = ta.value.trim(); if (!x) return toast("اكتب الاقتباس");
+        var qr = qgf(); elQuoteAdd({ x: x.slice(0, 2000), n: nt.value.trim().slice(0, 300), t: stitle, a: book.author || "", p: pn, id: skey, g: qr.g, tg: qr.tg, ts: Date.now() }); toast("تم حفظ الاقتباس ✓"); ov.remove();
+      };
+      cl.onclick = function () { ov.remove(); };
+    }
+    function openTools() {
+      var d6 = dlgBox("🛠 أدوات القراءة"), bx6 = d6.bx;
+      [["🎨 لون الصفحة والسطوع", openColors], ["🖍 تظليل بالألوان", openHl], ["📝 ملاحظة على هذه الصفحة", function () { noteDlg({ k: skey, t: stitle, p: i2p(vol, curPg()) }, null); }],
+       ["✂ اقتباس", openQuote], [rjAct() ? "⏱ جلسة القراءة (جارية)" : "⏱ ابدأ جلسة قراءة", function () { if (rjAct()) rjPanel(); else rjStart(skey, stitle); }],
+       ["⏳ الوقت المتبقي", remInfo]].forEach(function (m) {
+        var b = el("button", "elbtn alt", m[0]); b.style.cssText = "width:100%;margin-top:8px;text-align:right"; b.onclick = function () { d6.ov.remove(); m[1](); }; bx6.appendChild(b);
+      });
+    }
+    function remInfo() {
+      var i = curPg(), spp = rjSpp();
+      if (!spp) return toast("اقرأ بضع صفحات أو ابدأ جلسة ⏱ حتى أعرف سرعتك");
+      var rem = vol.pages - 1 - i, msg = "المتبقي لنهاية المجلد ≈ " + fmtRem(Math.max(0, rem) * spp), nx = null;
+      (vol.toc || []).forEach(function (t) { var ti = p2i(vol, t.p); if (ti > i && (nx === null || ti < nx)) nx = ti; });
+      if (nx !== null) msg += "\nولنهاية الفصل الحالي ≈ " + fmtRem((nx - i) * spp);
+      toast(msg);
+    }
+    scRem = remInfo;
+    var tl = el("button", "chip", "🛠 أدوات"); tl.onclick = openTools; tools.insertBefore(tl, pageLbl);
+    scApply();
+    hlOf().forEach(function (r) { hlPaint(r.p); });
+    scHook = function (ch) { elTrack(skey, ch); };
+
     // تحميل الصور عند الاقتراب منها فقط، وتفريغها عند الابتعاد (لتوفير الذاكرة)
     io = new IntersectionObserver(function (es) {
       es.forEach(function (e) {
         var d = e.target;
         if (e.isIntersecting) {
-          if (d.firstChild || d._ld) return;
+          if (d._im || d._ld) return;
           d._ld = true;
           idbDo("readonly", function (s) { return s.get(vkey(book, vol) + d.dataset.i); }).then(function (bl) {
             d._ld = false;
-            if (!bl || d.firstChild || !io) return;
-            var im = new Image(); im.alt = "";
+            if (!bl || d._im || !io) return;
+            var im = new Image(); im.alt = ""; im.draggable = false;
             im.src = d._url = URL.createObjectURL(bl);
-            d.appendChild(im);
+            d._im = im; d.insertBefore(im, d.firstChild);
           }, function () { d._ld = false; });
-        } else if (d.firstChild) {
-          d.removeChild(d.firstChild);
+        } else if (d._im) {
+          d.removeChild(d._im); d._im = null;
           if (d._url) { URL.revokeObjectURL(d._url); d._url = null; }
         }
       });
@@ -4748,9 +4866,9 @@
 
   window.addEventListener("scroll", function () {
     if (!curBook) return;
-    if (pageLbl) { var cp = currentPos(); pageLbl.textContent = "ص " + i2p(curVol || {off: curOff}, cp.ch); }
+    if (pageLbl) { var cp = currentPos(); pageLbl.textContent = "ص " + i2p(curVol || {off: curOff}, cp.ch); try { var tp = stack[stack.length - 1], sp1 = rjSpp(); if (tp && tp.type === "vol" && curVol && curVol.pages && sp1) { var rm1 = curVol.pages - 1 - cp.ch; if (rm1 > 0) pageLbl.textContent += " • ≈ " + fmtRem(rm1 * sp1); } } catch (e) {} }
     clearTimeout(scrollTimer);
-    scrollTimer = setTimeout(savePos, 350);
+    scrollTimer = setTimeout(function () { savePos(); try { var t0 = stack[stack.length - 1]; if (scHook && t0 && t0.type === "vol" && !restoring && !document.hidden) scHook(currentPos().ch); } catch (e) {} }, 350);
   }, { passive: true });
   document.addEventListener("visibilitychange", function () { if (document.hidden) savePos(); });
   window.addEventListener("pagehide", savePos);

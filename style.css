@@ -929,3 +929,14 @@ button{touch-action:manipulation}
 .elpdf.flip .elpage.tp{animation:pgp .16s ease-out}
 @keyframes pgn{from{transform:translateX(-28px);opacity:.4}to{transform:none;opacity:1}}
 @keyframes pgp{from{transform:translateX(28px);opacity:.4}to{transform:none;opacity:1}}
+
+/* قارئ المكتبة العامة: ألوان الصفحة والتظليل */
+.spage{position:relative}
+.scanbox.sm-sepia .spage{background:#f4ead0}.scanbox.sm-sepia .spage img{filter:sepia(.55) contrast(.95) brightness(.97)}
+.scanbox.sm-night .spage{background:#000}.scanbox.sm-night .spage img{filter:invert(1) hue-rotate(180deg)}
+.scanbox.sm-mint .spage{background:#e3f1e8}.scanbox.sm-mint .spage img{filter:sepia(.15) hue-rotate(50deg) saturate(.8) brightness(.97)}
+.scanbox.sm-gray .spage{background:#e4e6e8}.scanbox.sm-gray .spage img{filter:grayscale(1) contrast(.95) brightness(.96)}
+.scanbox.sm-amber .spage{background:#120c04}.scanbox.sm-amber .spage img{filter:invert(1) hue-rotate(180deg) sepia(.6) brightness(.8)}
+.scanbox.hlmode .spage{cursor:crosshair}
+.spage img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+.scanbox.hlmode .spage img{pointer-events:none}
