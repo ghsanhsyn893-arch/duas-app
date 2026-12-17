@@ -924,8 +924,8 @@ button{touch-action:manipulation}
 .elpdf.flip .elpage.cur{display:block;height:calc(100vh - 150px);width:auto;max-width:100%;margin:0 auto;box-shadow:0 4px 18px rgba(0,0,0,.35),inset 8px 0 14px -10px rgba(0,0,0,.35);perspective:none}
 .elpdf.flip .elpage.cur canvas{height:100%;width:auto;max-width:100%;margin:0 auto}
 .elpdf.flip.fz .elpage.cur{height:auto;width:100%}.elpdf.flip.fz .elpage.cur canvas{width:100%;height:auto}
-.elpdf.flip{perspective:1400px;overflow:hidden}
-.elpdf.flip .elpage.tn{transform-origin:left center;animation:pgn .38s ease-out}
-.elpdf.flip .elpage.tp{transform-origin:right center;animation:pgp .38s ease-out}
-@keyframes pgn{from{transform:rotateY(68deg);filter:brightness(.6)}to{transform:none;filter:none}}
-@keyframes pgp{from{transform:rotateY(-68deg);filter:brightness(.6)}to{transform:none;filter:none}}
+.elpdf.flip{overflow:hidden}
+.elpdf.flip .elpage.tn{animation:pgn .16s ease-out}
+.elpdf.flip .elpage.tp{animation:pgp .16s ease-out}
+@keyframes pgn{from{transform:translateX(-28px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes pgp{from{transform:translateX(28px);opacity:.4}to{transform:none;opacity:1}}

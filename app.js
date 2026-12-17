@@ -2826,7 +2826,7 @@
       document.body.classList.toggle("elfs");
     }
     wrapS.addEventListener("click", function (e) { if (e.pointerType === "mouse" || (e.detail && !("ontouchstart" in window))) tapAt(e.clientX); });
-    function setZoom(z) { zoom = Math.max(1, Math.min(3, Math.round(z * 4) / 4)); box.classList.toggle("fz", zoom > 1); box.style.width = (zoom * 100) + "%"; redrawAll(); toast("التكبير " + Math.round(zoom * 100) + "٪"); }
+    function setZoom(z) { zoom = Math.max(1, Math.min(3, Math.round(z * 4) / 4)); box.classList.toggle("fz", zoom > 1); box.style.width = (zoom * 100) + "%"; wrapS.style.touchAction = (flipOn && zoom === 1) ? "none" : (flipOn ? "pan-x pan-y" : ""); redrawAll(); toast("التكبير " + Math.round(zoom * 100) + "٪"); }
     box.textContent = "⏳ جاري فتح الكتاب…";
     Promise.all([elPdfLib(), elPdfUrl(key)]).then(function (a) {
       var u = function (dd) { return new URL("./pdfjs/" + dd + "/", document.baseURI).href; };
@@ -2889,15 +2889,16 @@
         draw(h); window.scrollTo(0, 0); window.__elOnScroll();
       };
       setFlipFn = function (on) {
-        flipOn = on; elJS("elFlip", on); box.classList.toggle("flip", on); document.body.classList.toggle("elflip", on);
+        flipOn = on; elJS("elFlip", on); wrapS.style.touchAction = (on && zoom === 1) ? "none" : ""; box.classList.toggle("flip", on); document.body.classList.toggle("elflip", on);
         if (on) { flipFn(curPage, 0); } else { holders.forEach(function (h) { h.el.classList.remove("cur", "tn", "tp"); }); redrawAll(); setTimeout(function () { goPage(flipCur); }, 120); }
       };
-      var fx0 = 0, fy0 = 0, fok = false;
-      wrapS.addEventListener("pointerdown", function (e) { fx0 = e.clientX; fy0 = e.clientY; fok = flipOn && !hlOn && zoom === 1; });
-      wrapS.addEventListener("pointerup", function (e) {
-        if (!fok) return; fok = false; var dx = e.clientX - fx0, dy = e.clientY - fy0;
-        if (Math.abs(dx) > 55 && Math.abs(dy) < Math.abs(dx) * 0.6) { if (dx > 0) flipFn(flipCur + 1, 1); else flipFn(flipCur - 1, -1); }
-      });
+      var fx0 = 0, fy0 = 0, ft0 = 0;
+      wrapS.addEventListener("touchstart", function (e) { if (e.touches.length === 1) { fx0 = e.touches[0].clientX; fy0 = e.touches[0].clientY; ft0 = Date.now(); } else ft0 = 0; }, { passive: true });
+      wrapS.addEventListener("touchend", function (e) {
+        if (!ft0 || !flipOn || hlOn || zoom !== 1 || !e.changedTouches.length) return;
+        var t = e.changedTouches[0], dx = t.clientX - fx0, dy = t.clientY - fy0, quick = Date.now() - ft0 < 900; ft0 = 0;
+        if (quick && Math.abs(dx) > 40 && Math.abs(dy) < Math.abs(dx) * 0.8) { if (dx > 0) flipFn(flipCur + 1, 1); else flipFn(flipCur - 1, -1); }
+      }, { passive: true });
       document.addEventListener("keydown", function kd(e) { if (!viewEl.contains(wrapS)) { document.removeEventListener("keydown", kd); return; } if (!flipOn) return; if (e.key === "ArrowLeft") flipFn(flipCur + 1, 1); else if (e.key === "ArrowRight") flipFn(flipCur - 1, -1); });
       if (elJ("elFlip", false)) { curPage = flipCur = 1; setFlipFn(true); var sp0 = (elProgAll()[key] || {}).page; if (sp0 > 1) setTimeout(function () { flipFn(sp0, 0); }, 150); }
       // استرجاع آخر صفحة
