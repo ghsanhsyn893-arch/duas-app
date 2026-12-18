@@ -2289,6 +2289,13 @@
     if (!confirm("سيتم استبدال مفضلتك وعلاماتك وتقدّمك الحالي بالنسخة الملصوقة. متابعة؟")) return;
     try {
       var o = JSON.parse(t);
+      if (!o || typeof o !== "object" || Array.isArray(o) || t.length > 6000000) throw new Error("bad");
+      var MAP = { fav: "elFav", prog: "elProg", bm: "elBm", hl: "elHl", notes: "elNotes", grp: "elGrp", log: "elLog", tm: "elTm", quotes: "elQuotes", stat: "elStat", goal: "elGoal", flag: "elFlag", hist: "elHist", read: "elRead" };
+      Object.keys(MAP).forEach(function (k) {
+        if (o[k] === undefined) return;
+        var cur = elJ(MAP[k], null);
+        if (o[k] === null || typeof o[k] !== "object" || (cur !== null && Array.isArray(cur) !== Array.isArray(o[k]))) throw new Error("bad");
+      });
       if (o.fav) elJS("elFav", o.fav); if (o.prog) elJS("elProg", o.prog); if (o.bm) elJS("elBm", o.bm);
       if (o.hl) elJS("elHl", o.hl); if (o.notes) elJS("elNotes", o.notes); if (o.grp) elJS("elGrp", o.grp); if (o.log) elJS("elLog", o.log); if (o.tm) elJS("elTm", o.tm);
       if (o.quotes) elJS("elQuotes", o.quotes); if (o.stat) elJS("elStat", o.stat); if (o.goal) elJS("elGoal", o.goal);
@@ -4924,10 +4931,11 @@
   // ===== تحديث التطبيق عبر GitHub =====
   var updInfo = null;
   function myBuild() { var n = parseInt(APP_BUILD, 10); return isNaN(n) ? 0 : n; }
+  function updUrlOk(u) { return typeof u === "string" && u.indexOf("https://github.com/ghsanhsyn893-arch/duas-app/releases/download/") === 0 && !/[\s"'<>]/.test(u); }
   var REL_PAGE = "https://github.com/ghsanhsyn893-arch/duas-app/releases/tag/latest-apk";
   var REL_APK = "https://github.com/ghsanhsyn893-arch/duas-app/releases/download/latest-apk/duas-app.apk";
   function checkAppUpdate(cb) {
-    function done(n, url, size) { if (!n) return false; updInfo = { n: n, url: url, size: size || 0, newer: n > myBuild() }; cb(updInfo); return true; }
+    function done(n, url, size) { if (!n) return false; if (!updUrlOk(url)) url = REL_APK; updInfo = { n: n, url: url, size: size || 0, newer: n > myBuild() }; cb(updInfo); return true; }
     function viaApi() {
       var ctrl = window.AbortController ? new AbortController() : null, tm = setTimeout(function () { if (ctrl) ctrl.abort(); }, 12000);
       return fetch(REL_API, { cache: "no-cache", headers: { Accept: "application/vnd.github+json" }, signal: ctrl ? ctrl.signal : undefined })
@@ -4953,6 +4961,7 @@
     viaApi().catch(viaPage).then(function (x) { if (!done(x.n, x.url, x.size)) cb(null); }, function () { cb(null); });
   }
   function openApkUrl(u) {
+    if (!updUrlOk(u)) { toast("رابط التحديث غير موثوق"); return; }
     try { if (window.open(u, "_system")) return; } catch (e) {}
     try { window.location.href = u; } catch (e2) {}
   }
