@@ -2149,20 +2149,36 @@
     }).catch(function () { return []; });
   }
 
+  var EL_MAX_B64 = 260000000, EL_MAX_FILE = 1200000000;
+  function elTrustedUrl(u) {
+    try { var x = new URL(u); return x.protocol === "https:" && !x.username && !x.password && (x.hostname === "alfeker.net" || /\.alfeker\.net$/.test(x.hostname)); } catch (e) { return false; }
+  }
   function elFetchPdf(P, url, ref, tries) {
     return P.CapacitorHttp.get({ url: url, responseType: "blob", headers: { Referer: ref }, connectTimeout: 30000, readTimeout: 300000 }).then(function (r) {
       if (r.status !== 200 || typeof r.data !== "string") throw new Error("http " + r.status);
+      if (r.data.length > EL_MAX_B64) throw new Error("toolarge");
       var head = ""; try { head = atob(r.data.slice(0, 8)); } catch (e) {}
       if (head.indexOf("%PDF") === 0) return r.data;
       if (tries > 0 && r.data.length < 400000) {
         var txt = ""; try { txt = decodeURIComponent(escape(atob(r.data))); } catch (e) { try { txt = atob(r.data); } catch (e2) {} }
         var m = /href=["']([^"']+(?:\.pdf|fk_dl=[^"']+)[^"']*)["']/i.exec(txt);
-        if (m) { var u = m[1].replace(/&amp;/g, "&"); if (u.charAt(0) === "/") u = EL_BASE + u; if (/^https:/.test(u)) return elFetchPdf(P, u, ref, tries - 1); }
+        if (m) { var u = m[1].replace(/&amp;/g, "&"); if (u.charAt(0) === "/") u = EL_BASE + u; if (elTrustedUrl(u)) return elFetchPdf(P, u, ref, tries - 1); }
       }
       throw new Error("notpdf");
     });
   }
 
+  // قراءة أول بايتات الملف فقط (بدون تحميله كله بالذاكرة). null = تعذّر الفحص التقني فلا نُفشل التنزيل
+  function elPdfHead(P, path) {
+    return P.Filesystem.getUri({ path: path, directory: "DATA" }).then(function (u) {
+      var C = window.Capacitor, src = C && C.convertFileSrc ? C.convertFileSrc(u.uri) : u.uri;
+      return fetch(src, { headers: { Range: "bytes=0-7" } }).then(function (r) {
+        if (!r.body || !r.body.getReader) return null;
+        var rd = r.body.getReader();
+        return rd.read().then(function (x) { try { rd.cancel(); } catch (e) {} var a = x.value ? x.value.subarray(0, 5) : []; return String.fromCharCode.apply(null, a); });
+      });
+    }).catch(function () { return null; });
+  }
   function elDownload(b, part, done, onProg) {
     var url = elDlUrl(part.dl, part.i), P = elCap(), key = elPartKey(b, part.i), path = "elib/" + key + ".pdf";
     if (!url) { toast("رابط التنزيل غير متوفر"); return done(false); }
@@ -2197,7 +2213,11 @@
       return P.Filesystem.stat({ path: path, directory: "DATA" });
     }).then(function (st) {
       var sz = st.size || 0;
-      if (sz > 400000) return finish(sz);
+      if (sz > EL_MAX_FILE) { toast("الملف كبير بشكل غير طبيعي، أُلغي التنزيل"); return P.Filesystem.deleteFile({ path: path, directory: "DATA" }).then(function () { done(false); }, function () { done(false); }); }
+      if (sz > 400000) return elPdfHead(P, path).then(function (h) {
+        if (h === null || h.indexOf("%PDF") === 0) return finish(sz);
+        return P.Filesystem.deleteFile({ path: path, directory: "DATA" }).then(viaHttp, viaHttp);
+      });
       // ملف صغير: تأكد أنه PDF وليس صفحة HTML
       return P.Filesystem.readFile({ path: path, directory: "DATA" }).then(function (r) {
         var head = ""; try { head = atob(String(r.data).slice(0, 8)); } catch (e) {}
@@ -4325,7 +4345,8 @@
     return u;
   }
   function getPart(book, part, add, undo) {
-    var urls = [];
+    var urls = [], CAP = 200 * 1048576; // سقف صارم لحجم الجزء الواحد مهما أعلن المصدر
+
     if (trustedUrl(book.packBase)) urls.push(book.packBase.replace(/\/?$/, "/") + part.f);
     urls.push(BASE + part.f);
     var P = window.Capacitor && window.Capacitor.Plugins || {};
@@ -4338,14 +4359,16 @@
       return fetch(u, ctrl ? { signal: ctrl.signal } : undefined).then(function (r) {
         kick();
         if (!r.ok) throw new Error("http " + r.status);
+        var cl = parseInt(r.headers.get("content-length") || "0", 10); if (cl > CAP) throw new Error("toolarge");
         if (!r.body || !r.body.getReader) {
-          return r.arrayBuffer().then(function (ab) { mine += ab.byteLength; add(ab.byteLength); return [new Blob([ab])]; });
+          return r.arrayBuffer().then(function (ab) { if (ab.byteLength > CAP) throw new Error("toolarge"); mine += ab.byteLength; add(ab.byteLength); return [new Blob([ab])]; });
         }
         var rd = r.body.getReader(), chunks = [];
         function pump() {
           return rd.read().then(function (x) {
             if (x.done) return chunks;
             kick();
+            if (mine + x.value.length > CAP) { try { rd.cancel(); } catch (e) {} throw new Error("toolarge"); }
             chunks.push(x.value); mine += x.value.length; add(x.value.length);
             return pump();
           });
@@ -4356,7 +4379,7 @@
     function viaNative(u) {
       if (!P.CapacitorHttp) return Promise.reject(new Error("no native"));
       return P.CapacitorHttp.get({ url: u, responseType: "blob", readTimeout: 120000, connectTimeout: 30000 }).then(function (r) {
-        if (r.status !== 200) throw new Error("http " + r.status);
+        if (r.status !== 200 || typeof r.data !== "string" || r.data.length > CAP * 1.4) throw new Error("http " + r.status);
         var u8 = b64Blob(r.data); add(u8.length); return [u8];
       });
     }

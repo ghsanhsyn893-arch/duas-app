@@ -5,24 +5,23 @@ on:
   push:
     branches: [ main, master ]
 
+# الافتراضي: قراءة فقط. صلاحية الكتابة تُمنح لمهمة النشر وحدها.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      KS_B64: ${{ secrets.KS_B64 }}
-      KS_PASS: ${{ secrets.KS_PASS }}
-      KS_ALIAS: ${{ secrets.KS_ALIAS }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 20
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with:
           distribution: temurin
           java-version: 17
@@ -35,37 +34,69 @@ jobs:
           sed -i "s/__BUILD__/${{ github.run_number }}/" www/app.js
           cp icon-only.png assets/ || true
 
+      # خطوات تنزيل مكتبات خارجية: بدون أي أسرار
       - name: Install dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
+
+      - name: Audit dependencies (تقرير فقط)
+        continue-on-error: true
+        run: npm audit --audit-level=high
 
       - name: Add Android platform
         run: npx cap add android
 
-      - name: Patch Android project
+      # التوقيع: الأسرار تدخل هذه الخطوة فقط
+      - name: Patch Android project (+ signing)
+        env:
+          KS_B64: ${{ secrets.KS_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
+          KS_ALIAS: ${{ secrets.KS_ALIAS }}
         run: python3 patch_android.py
 
       - name: Generate icons (optional)
         continue-on-error: true
-        run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#0f3d2e' --iconBackgroundColorDark '#0f3d2e'
+        run: npx --yes @capacitor/assets@3 generate --android --iconBackgroundColor '#0f3d2e' --iconBackgroundColorDark '#0f3d2e'
 
       - name: Sync web assets
         run: npx cap sync android
 
-      - name: Build debug APK
+      - name: Build APK
         working-directory: android
+        env:
+          KS_PASS: ${{ secrets.KS_PASS }}
+          KS_ALIAS: ${{ secrets.KS_ALIAS }}
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
+      - name: Prepare APK + checksum
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk duas-app.apk
+          sha256sum duas-app.apk | tee duas-app.apk.sha256
+
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: duas-app-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            duas-app.apk
+            duas-app.apk.sha256
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: duas-app-apk
+
       - name: Publish APK as release (for in-app update)
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk duas-app.apk
+          SHA=$(cut -d' ' -f1 duas-app.apk.sha256)
           gh release delete latest-apk --cleanup-tag -y || true
-          gh release create latest-apk duas-app.apk --title "build ${{ github.run_number }}" --notes "build:${{ github.run_number }}" --latest
+          gh release create latest-apk duas-app.apk duas-app.apk.sha256 --title "build ${{ github.run_number }}" --notes "build:${{ github.run_number }} sha256:${SHA}" --latest

@@ -183,6 +183,25 @@ public class MainActivity extends BridgeActivity {
     private boolean hold = false;
     static final String ACT = "com.duas.app.MEDIA";
 
+    // الجسر لا يعمل إلا داخل أصل التطبيق المحلي (https://localhost) وليس من أي صفحة خارجية
+    private boolean isTrustedAppOrigin() {
+        try {
+            if (getBridge() == null || getBridge().getWebView() == null) return false;
+            // دوال WebView يجب أن تُستدعى من خيط الواجهة، بينما دوال الجسر تعمل بخيط خلفي
+            final String[] out = new String[1];
+            final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+            runOnUiThread(new Runnable() { public void run() {
+                try { out[0] = getBridge().getWebView().getUrl(); } catch (Exception e) { }
+                latch.countDown();
+            }});
+            if (!latch.await(700, java.util.concurrent.TimeUnit.MILLISECONDS) || out[0] == null) return false;
+            android.net.Uri u = android.net.Uri.parse(out[0]);
+            String auth = u.getEncodedAuthority();
+            return ("https".equalsIgnoreCase(u.getScheme()) || "http".equalsIgnoreCase(u.getScheme()))
+                && "localhost".equalsIgnoreCase(u.getHost()) && auth != null && auth.indexOf('@') < 0;
+        } catch (Exception e) { return false; }
+    }
+
     private void js(final String cmd) {
         try {
             if (getBridge() == null || getBridge().getWebView() == null) return;
@@ -204,6 +223,8 @@ public class MainActivity extends BridgeActivity {
         try {
             BroadcastReceiver r = new BroadcastReceiver() {
                 @Override public void onReceive(Context c, Intent i) {
+                    // أندرويد أقدم من 13: المستقبِل غير مقيّد، فنقبل فقط البث الموجّه لحزمة التطبيق
+                    if (Build.VERSION.SDK_INT < 33 && !getPackageName().equals(i.getPackage())) return;
                     String cmd = i.getStringExtra("c");
                     if (cmd != null) js(cmd);
                 }
@@ -216,6 +237,7 @@ public class MainActivity extends BridgeActivity {
             getBridge().getWebView().addJavascriptInterface(new Object() {
                 @JavascriptInterface
                 public void hold(boolean on) {
+                    if (!isTrustedAppOrigin()) return;
                     hold = on;
                     try {
                         if (on && !wl.isHeld()) wl.acquire(6 * 60 * 60 * 1000L);
@@ -224,6 +246,7 @@ public class MainActivity extends BridgeActivity {
                 }
                 @JavascriptInterface
                 public void media(String title, String artist, boolean playing, int posSec, int durSec) {
+                    if (!isTrustedAppOrigin()) return;
                     try {
                         // بدون عنوان = لا تشغيل: نوقف الخدمة فقط. لا نستدعي startForegroundService
                         // لأنه يُسقط التطبيق إذا لم تنفّذ الخدمة startForeground خلال ثوانٍ.
@@ -231,6 +254,8 @@ public class MainActivity extends BridgeActivity {
                             stopService(new Intent(MainActivity.this, AudioService.class));
                             return;
                         }
+                        if (title.length() > 256 || artist == null || artist.length() > 128) return;
+                        if (posSec < 0 || durSec < 0 || posSec > 86400 || durSec > 86400) return;
                         Intent si = new Intent(MainActivity.this, AudioService.class);
                         si.putExtra("title", title == null ? "" : title);
                         si.putExtra("artist", artist == null ? "" : artist);
