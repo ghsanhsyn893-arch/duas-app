@@ -30,7 +30,6 @@ jobs:
         run: |
           mkdir -p www assets
           cp index.html style.css app.js data.js www/
-          cp -r nzc www/
           cp -r pdfjs www/
           sed -i "s/__BUILD__/${{ github.run_number }}/" www/app.js
           cp icon-only.png assets/ || true

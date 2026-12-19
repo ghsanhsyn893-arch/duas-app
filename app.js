@@ -450,6 +450,8 @@
     else if (v.type === "settings") renderSettings();
     else if (v.type === "lib") renderLib();
     else if (v.type === "nahj") renderNahj(v);
+    else if (v.type === "life") renderLife(v);
+    else if (v.type === "lifech") renderLifeCh(v);
     else if (v.type === "nahjtx") renderNahjTx(v);
     else if (v.type === "favs") renderFavs();
     else if (v.type === "book") renderBook(v);
@@ -1624,6 +1626,7 @@
       tile("📅", "التقويم", "هجري ومناسبات", function () { go({ type: "cal" }); });
       tile("🎧", "الاستماع", "قرآن ولطميات", function () { go({ type: "listen" }); });
       tile("⭐", "المفضلة", favCount() ? favCount() + " عنصر" : "محفوظاتك", function () { go({ type: "favs" }); });
+      tile("🕌", "حياة الإمام علي", "٧ فصول من الكتب", function () { go({ type: "life" }); });
       if (findBook("nahj_subhi")) tile("📜", "نهج البلاغة", "خطب ورسائل وحكم", function () { go({ type: "nahj" }); });
       if (BOOKS.length) tile("📚", "المكتبة", BOOKS.length + " كتاب", function () { go({ type: "lib" }); });
       applyOrd(tools, cfg.toolOrd);
@@ -2112,15 +2115,6 @@
         tt.appendChild(el("span", "nzbadge", "✓ مواضع محددة من عناوين الفهرس • " + cnt));
         hd.appendChild(tt); hd.appendChild(el("span", "nrp", "▾"));
         var bd = el("div", "nzbody"); bd.hidden = true;
-        var cr = NZC[NAHJE.indexOf(ph)] || [];
-        bd.appendChild(el("div", "nznote2", "نصوص من صفحات كتاب «الإرشاد» للشيخ المفيد، مقتطعة كما هي من صور الصفحات (لا إعادة كتابة). اضغط على الصورة لفتح الصفحة كاملة."));
-        cr.forEach(function (c) {
-          var fg = el("div", "nzfig");
-          var im = el("img"); im.src = "nzc/" + c[0] + ".jpg"; im.alt = c[1]; im.loading = "lazy";
-          im.onclick = function () { nahjIrshadOpen(c[2]); };
-          fg.appendChild(im); fg.appendChild(el("div", "nzcap", "📖 " + c[1]));
-          bd.appendChild(fg);
-        });
         var sr = el("div", "nzsrc");
         ph[6].forEach(function (x) { var sb = el("button", "chip", "📖 " + x[0]); sb.onclick = function () { nahjIrshadOpen(x[1]); }; sr.appendChild(sb); });
         bd.appendChild(sr);
@@ -2264,6 +2258,106 @@
       box.appendChild(ob);
     }
     si.oninput = drawM; drawM();
+  }
+
+  var NZB = NAHJA_BASE.replace("audio/", "nz/");
+  var NZMAN = {"1": [["c1_1", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 14, ""], ["c1_2", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 15, ""], ["c1_3", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 19, ""]], "2": [["c2_1", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 20, ""], ["c2_2", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 35, ""], ["c2_3", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 36, ""]], "3": [["c3_1", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 50, ""], ["c3_2", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 65, ""], ["c3_3", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 94, ""]], "4": [["c4_1", "الإرشاد — الشيخ المفيد، ج١", 6, "ج١"], ["c4_2", "الإرشاد — الشيخ المفيد، ج١", 7, "ج١"], ["c4_3", "الإرشاد — الشيخ المفيد، ج١", 8, "ج١"], ["c4_4", "الإرشاد — الشيخ المفيد، ج١", 9, "ج١"], ["c4_5", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 216, ""], ["c4_6", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 228, ""], ["c4_7", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 237, ""]], "5": [["c5_1", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 245, ""], ["c5_2", "الإرشاد — الشيخ المفيد، ج١", 246, "ج١"], ["c5_3", "الإرشاد — الشيخ المفيد، ج١", 250, "ج١"], ["c5_4", "الإرشاد — الشيخ المفيد، ج١", 256, "ج١"], ["c5_5", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 279, ""], ["c5_6", "الإرشاد — الشيخ المفيد، ج١", 260, "ج١"], ["c5_7", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 290, ""], ["c5_8", "الإرشاد — الشيخ المفيد، ج١", 17, "ج١"], ["c5_9", "الإرشاد — الشيخ المفيد، ج١", 18, "ج١"]], "6": [["c6_1", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 113, ""], ["c6_2", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 120, ""], ["c6_3", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 312, ""]], "7": [["c7_1", "الإرشاد — الشيخ المفيد، ج١", 19, "ج١"], ["c7_2", "الإرشاد — الشيخ المفيد، ج١", 20, "ج١"], ["c7_3", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 321, ""], ["c7_4", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 334, ""], ["c7_5", "الإمام علي من المهد إلى اللحد — السيد محمد كاظم القزويني", 339, ""]]};
+  var LIFE = [
+    [1, "ولادته ونشأته", "ولادته في جوف الكعبة ونشأته في بيت النبي (ص)", "🕋", [["خ192"]]],
+    [2, "إسلامه ومواقفه", "سبقه إلى الإسلام ومبيته على فراش النبي (ص)", "🌙", [["خ236"]]],
+    [3, "حياته مع النبي", "زواجه من الزهراء وجهاده معه ومشاهده", "🕌", []],
+    [4, "أحداث ما بعد وفاة النبي", "وفاة النبي والسقيفة وما جرى بعدها", "📜", "P4"],
+    [5, "خلافته والمعارك", "بيعته بالخلافة والجمل وصفين والنهروان", "⚔️", "P5"],
+    [6, "علمه وخطبه وحكمه", "علمه وخطابته وبلاغته", "📚", []],
+    [7, "شهادته وسيرته الأخيرة", "ضربة ابن ملجم ووصاياه واستشهاده", "🗡", "P7"]
+  ];
+
+  function lifeKeys(c) {
+    var g = c[4];
+    if (g === "P4") return [["بعد وفاة النبي (ص)", NAHJE[0][5][1][1]], ["زمن الخلفاء قبله والشورى", NAHJE[0][5][2][1]]];
+    if (g === "P5") return [["بيعته بالخلافة", NAHJE[0][5][3][1]], ["الجمل", NAHJE[1][5][0][1]], ["صفين", NAHJE[2][5][0][1]], ["التحكيم", NAHJE[2][5][1][1]], ["النهروان", NAHJE[3][5][0][1]]];
+    if (g === "P7") return [["مصر والغارات", NAHJE[4][5][0][1]], ["ليلة الضربة وما بعدها", NAHJE[4][5][1][1]]];
+    return g.length ? [["", g[0]]] : [];
+  }
+  function lifeZoom(src, cap) {
+    var ov = el("div", "lfzoom");
+    var bar = el("div", "lfzbar");
+    var cb = el("button", "chip", "✕ إغلاق"); cb.onclick = function () { document.body.removeChild(ov); };
+    bar.appendChild(cb); bar.appendChild(el("span", null, cap));
+    var wr = el("div", "lfzwrap"); var im = el("img"); im.src = src; wr.appendChild(im);
+    ov.appendChild(bar); ov.appendChild(wr); document.body.appendChild(ov);
+  }
+  function renderLife(v) {
+    titleEl.textContent = "حياة الإمام علي";
+    var hero = el("div", "lfhero");
+    hero.appendChild(el("div", "lfh1", "حياة الإمام علي"));
+    hero.appendChild(el("div", "lfh2", "عليه السلام"));
+    hero.appendChild(el("div", "lfh3", "اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَآلِ مُحَمَّدٍ"));
+    viewEl.appendChild(hero);
+    viewEl.appendChild(el("div", "nznote", "كل فصل هنا صور مقتطعة من صفحات كتب شيعية كما هي، مع اسم الكتاب ورقم الصفحة، وليس فيها كلام من عندنا. ويزداد عدد المصادر في كل تحديث."));
+    LIFE.forEach(function (c) {
+      var n = (NZMAN[c[0]] || []).length;
+      var b = el("button", "lfrow");
+      b.appendChild(el("span", "lfico", c[3]));
+      var t = el("span", "lft"); t.appendChild(el("b", null, c[1])); t.appendChild(el("span", "nrs", n ? (n + " مقطع من الكتب") : "قيد الإعداد"));
+      b.appendChild(t); b.appendChild(el("span", "nrp", "‹"));
+      b.onclick = function () { go({ type: "lifech", n: c[0] }); };
+      viewEl.appendChild(b);
+    });
+  }
+  function renderLifeCh(v) {
+    var c = null; LIFE.forEach(function (x) { if (x[0] === v.n) c = x; });
+    if (!c) { go({ type: "life" }); return; }
+    titleEl.textContent = c[1];
+    var items = NZMAN[c[0]] || [];
+    var hd = el("div", "lfcard");
+    hd.appendChild(el("div", "lfct", c[3] + " " + c[1]));
+    hd.appendChild(el("div", "nrs", c[2]));
+    hd.appendChild(el("span", "nzbadge", items.length + " مقطع مصوّر من الكتب"));
+    viewEl.appendChild(hd);
+    var tabs = el("div", "lftabs"); var body = el("div");
+    var cur = v.tab || "t";
+    [["t", "النصوص والمقاطع"], ["s", "الدليل والمصدر"]].forEach(function (x) {
+      var tb = el("button", "lftab" + (cur === x[0] ? " on" : ""), x[1]);
+      tb.onclick = function () { go({ type: "lifech", n: c[0], tab: x[0] }); };
+      tabs.appendChild(tb);
+    });
+    viewEl.appendChild(tabs); viewEl.appendChild(body);
+    if (cur === "t") {
+      if (!items.length) body.appendChild(el("div", "nznote2", "قيد الإعداد: لم نضف بعد مقاطع من الكتب لهذا الفصل. لا نكتب فيه شيئاً من عندنا."));
+      items.forEach(function (it) {
+        var fg = el("div", "nzfig");
+        var im = el("img"); im.src = NZB + it[0] + ".jpg"; im.alt = it[1]; im.loading = "lazy";
+        im.onclick = function () { lifeZoom(NZB + it[0] + "f.jpg", it[1] + " — ص" + it[2]); };
+        fg.appendChild(im);
+        var cp = el("div", "nzcap", "📖 " + it[1] + (it[3] ? "، " + it[3] : "") + " — ص" + it[2]);
+        fg.appendChild(cp);
+        var zb = el("button", "chip lfzb", "عرض الصفحة الأصلية");
+        zb.onclick = function () { lifeZoom(NZB + it[0] + "f.jpg", it[1] + " — ص" + it[2]); };
+        fg.appendChild(zb);
+        body.appendChild(fg);
+      });
+      var groups = lifeKeys(c);
+      var find = function (k) { var kd = k.charAt(0), nn = parseInt(k.slice(1), 10), r = null; NAHJ.forEach(function (e) { if (e[0] === kd && e[1] === nn) r = e; }); return r; };
+      var any = false; groups.forEach(function (g) { if (g[1].length) any = true; });
+      if (any) {
+        body.appendChild(el("div", "sec", "الخطب المرتبطة (من عناوين فهرس نهج البلاغة)"));
+        groups.forEach(function (g) {
+          if (!g[1].length) return;
+          if (g[0]) body.appendChild(el("div", "sec", g[0]));
+          var lst = el("div", "list"); body.appendChild(lst);
+          var rows = []; g[1].forEach(function (k) { var e = find(k); if (e) rows.push(e); });
+          rows.sort(function (x, y) { return x[2] - y[2]; });
+          rows.forEach(function (e) { lst.appendChild(nahjRow(e)); });
+        });
+      }
+    } else {
+      var seen = {};
+      body.appendChild(el("div", "nznote2", "كل مقطع هو صورة مقتطعة من صفحة الكتاب نفسها، دون إعادة كتابة. اضغط «عرض الصفحة الأصلية» لترى الصفحة كاملة. المصادر المستعملة في هذا الفصل:"));
+      items.forEach(function (it) { var k = it[1] + (it[3] ? "، " + it[3] : ""); if (!seen[k]) seen[k] = []; seen[k].push(it[2]); });
+      Object.keys(seen).forEach(function (k) { body.appendChild(el("div", "nzsrc2", "📖 " + k + " — الصفحات: " + seen[k].join("، "))); });
+      body.appendChild(el("div", "nznote2", "المصادر شيعية فقط. التسلسل التاريخي مأخوذ من الكتب نفسها، وليس من ترتيب الفهرس."));
+    }
   }
 
   function renderLib() {
