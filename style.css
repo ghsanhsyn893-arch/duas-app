@@ -963,3 +963,7 @@ button{touch-action:manipulation}
 .nrstar{flex:0 0 auto;width:46px;border-radius:14px;border:1px solid #d6e8dd;background:transparent;font-size:20px;opacity:.55}
 .nrstar.on{opacity:1;background:rgba(201,162,74,.18);border-color:#c9a24a}
 .nhsaved{flex-direction:row;justify-content:center;gap:10px;width:100%;padding:12px;margin:0 0 6px}
+.nxbox{font-size:24px;line-height:2.4;text-align:justify;padding:10px 4px 140px}
+.nxw{cursor:pointer;border-radius:6px;padding:1px 2px;color:inherit;opacity:.55;transition:opacity .15s}
+.nxw.nxd{opacity:.9}
+.nxw.nxc{opacity:1;background:rgba(201,162,74,.35);color:inherit;font-weight:700}
