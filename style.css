@@ -986,3 +986,6 @@ button{touch-action:manipulation}
 :root[data-theme="dark"] .nznote{background:#2a2412;border-color:#4a3f1c;color:#ead9a6}
 :root[data-theme="dark"] .nzun{background:#1d1b26}
 .nzsrc{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.nzfig{margin:10px 0;background:#fff;border:1px solid rgba(128,128,128,.3);border-radius:10px;overflow:hidden}
+.nzfig img{display:block;width:100%;height:auto;cursor:pointer}
+.nzcap{font-size:12px;padding:6px 10px;opacity:.75;text-align:center;border-top:1px solid rgba(128,128,128,.2)}
