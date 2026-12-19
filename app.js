@@ -2325,17 +2325,24 @@
     viewEl.appendChild(tabs); viewEl.appendChild(body);
     if (cur === "t") {
       if (!items.length) body.appendChild(el("div", "nznote2", "قيد الإعداد: لم نضف بعد مقاطع من الكتب لهذا الفصل. لا نكتب فيه شيئاً من عندنا."));
-      items.forEach(function (it) {
-        var fg = el("div", "nzfig");
-        var im = el("img"); im.src = NZB + it[0] + ".jpg"; im.alt = it[1]; im.loading = "lazy";
-        im.onclick = function () { lifeZoom(NZB + it[0] + "f.jpg", it[1] + " — ص" + it[2]); };
-        fg.appendChild(im);
-        var cp = el("div", "nzcap", "📖 " + it[1] + (it[3] ? "، " + it[3] : "") + " — ص" + it[2]);
-        fg.appendChild(cp);
-        var zb = el("button", "chip lfzb", "عرض الصفحة الأصلية");
-        zb.onclick = function () { lifeZoom(NZB + it[0] + "f.jpg", it[1] + " — ص" + it[2]); };
-        fg.appendChild(zb);
-        body.appendChild(fg);
+      var gb = []; items.forEach(function (it) { var last = gb.length ? gb[gb.length - 1] : null; if (last && last.k === it[1]) last.a.push(it); else gb.push({ k: it[1], a: [it] }); });
+      gb.forEach(function (g) {
+        var card = el("div", "lfex");
+        var hh = el("div", "lfexh"); hh.appendChild(el("span", "lfexb", "📖"));
+        hh.appendChild(el("span", "lfext", "نصوص من كتاب «" + g.k + "»"));
+        card.appendChild(hh);
+        g.a.forEach(function (it, ix) {
+          if (ix) card.appendChild(el("div", "lfsep", "❖"));
+          var im = el("img"); im.src = NZB + it[0] + ".jpg"; im.alt = g.k; im.loading = "lazy";
+          im.onclick = function () { lifeZoom(NZB + it[0] + "f.jpg", g.k + " — ص" + it[2]); };
+          card.appendChild(im);
+          var ft = el("div", "lfexf");
+          var zb = el("button", "lfzb2", "👁 عرض الصفحة الأصلية"); zb.onclick = function () { lifeZoom(NZB + it[0] + "f.jpg", g.k + " — ص" + it[2]); };
+          ft.appendChild(zb);
+          ft.appendChild(el("span", "lfpg", "🔖 " + (it[3] ? it[3] + " " : "") + "ص" + it[2]));
+          card.appendChild(ft);
+        });
+        body.appendChild(card);
       });
       var groups = lifeKeys(c);
       var find = function (k) { var kd = k.charAt(0), nn = parseInt(k.slice(1), 10), r = null; NAHJ.forEach(function (e) { if (e[0] === kd && e[1] === nn) r = e; }); return r; };
