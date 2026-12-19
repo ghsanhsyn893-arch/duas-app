@@ -366,7 +366,7 @@
 
   /* ---------------- النسخ الاحتياطي ---------------- */
   // يُنسخ تقدّمك وإعداداتك فقط (لا مفاتيح ولا كلمات سر ولا ذاكرة مؤقتة)
-  var BK_OK = /^(cfg|favs|hifz|tasbih|tsvib|hijriAdj|pins|lastrec|scanzoom|reads|lastItem|mine|tscustom|splitMode|splitLast|elFav|elProg|elBm|elFlag|elHist|elRead|elQuotes|elStat|elGoal|elLst|ibList|ibLog|rjS|prCity|elHl|elHlC|elHlT|elNotes|elGrp|elLog|elTm|homeCfg|elMode|elGlass|pos:.+|bm:.+)$/;
+  var BK_OK = /^(cfg|favs|hifz|tasbih|tsvib|hijriAdj|pins|lastrec|scanzoom|reads|lastItem|mine|tscustom|splitMode|splitLast|elFav|elProg|elBm|elFlag|elHist|elRead|elQuotes|elStat|elGoal|elLst|ibList|ibLog|rjS|prCity|elHl|elHlC|elHlT|elNotes|elGrp|elLog|elTm|homeCfg|nahjFav|elMode|elGlass|pos:.+|bm:.+)$/;
   function backupText() {
     var d = {};
     try {
@@ -1972,7 +1972,14 @@
     b.appendChild(t);
     b.appendChild(el("span", "nrp", "ص " + e[2]));
     b.onclick = function () { nahjOpen(e[2]); };
-    return b;
+    return nahjWrap(b, e[0] + e[1]);
+  }
+  function nahjWrap(b, key) {
+    var w = el("div", "nrwrap"), st = el("button", "nrstar");
+    var paint = function () { var on = nahjFavs().indexOf(key) >= 0; st.textContent = on ? "🔖" : "🏷"; st.className = "nrstar" + (on ? " on" : ""); st.title = on ? "إزالة من المحفوظات" : "حفظ"; };
+    st.onclick = function (ev) { ev.stopPropagation(); var on = nahjFavToggle(key); paint(); toast(on ? "تم الحفظ" : "أُزيل من المحفوظات"); if (w.parentNode && w.parentNode.getAttribute("data-saved") === "1" && !on) w.parentNode.removeChild(w); };
+    paint(); w.appendChild(b); w.appendChild(st);
+    return w;
   }
   function nahjWRow(w) {
     var b = el("button", "row nrow");
@@ -1981,7 +1988,7 @@
     b.appendChild(t);
     b.appendChild(el("span", "nrp", "ص " + w[0]));
     b.onclick = function () { nahjOpen(w[0]); };
-    return b;
+    return nahjWrap(b, "w" + w[0]);
   }
   function nahjDaily() {
     var day = Math.floor(Date.now() / 86400000), w = NAHJW[day % NAHJW.length], key = "w" + w[0];
@@ -2008,6 +2015,19 @@
     titleEl.textContent = "نهج البلاغة";
     var tab = v.tab || "";
     var nf = norm;
+    if (tab === "م") {
+      viewEl.appendChild(el("div", "nht", "🔖 المحفوظات"));
+      var sl = el("div", "list"); sl.setAttribute("data-saved", "1"); viewEl.appendChild(sl);
+      var keys = nahjFavs(), cnt = 0;
+      keys.forEach(function (k) {
+        var row = null;
+        if (k.charAt(0) === "w") { var pg = parseInt(k.slice(1), 10); NAHJW.forEach(function (w) { if (w[0] === pg) row = nahjWRow(w); }); }
+        else { var kd = k.charAt(0), nn = parseInt(k.slice(1), 10); NAHJ.forEach(function (e) { if (e[0] === kd && e[1] === nn) row = nahjRow(e); }); }
+        if (row) { sl.appendChild(row); cnt++; }
+      });
+      if (!cnt) sl.appendChild(el("div", "empty", "ما محفوظ شي بعد. اضغط 🏷 جنب أي خطبة أو رسالة أو حكمة لتحفظها."));
+      return;
+    }
     if (tab) {
       var hd = el("div", "nhsub");
       hd.appendChild(el("div", "nht", tab === "خ" ? "الخطب" : tab === "ر" ? "الرسائل" : "الحكم والمواعظ"));
@@ -2070,6 +2090,10 @@
       card("💎", "الحكم", "حكم ومواعظ", function () { go({ type: "nahj", tab: "ح" }); });
       card("🎧", "المسموعات", "قريباً", function () { toast("المسموعات قريباً إن شاء الله"); }, true);
       box.appendChild(g);
+      var sv = el("button", "nhcard nhsaved");
+      sv.appendChild(el("span", "nhci", "🔖")); sv.appendChild(el("span", "nhcn", "المحفوظات (" + nahjFavs().length + ")"));
+      sv.onclick = function () { go({ type: "nahj", tab: "م" }); };
+      box.appendChild(sv);
       box.appendChild(nahjDaily());
       var ob = el("button", "chip", "📖 فتح الكتاب كاملاً"); ob.style.margin = "10px 0";
       ob.onclick = function () { var b = findBook(NAHJ_ID); if (b) openBook(b.id); else toast("حدّث المحتوى من المكتبة"); };

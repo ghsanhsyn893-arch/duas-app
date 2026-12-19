@@ -958,3 +958,8 @@ button{touch-action:manipulation}
 .nrt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .nrs{font-size:13.5px;opacity:.8;line-height:1.6}.nrw{font-size:16px;opacity:1}
 .nrp{font-size:12.5px;opacity:.7;white-space:nowrap}
+.nrwrap{display:flex;align-items:stretch;gap:6px}
+.nrwrap .nrow{flex:1;min-width:0}
+.nrstar{flex:0 0 auto;width:46px;border-radius:14px;border:1px solid #d6e8dd;background:transparent;font-size:20px;opacity:.55}
+.nrstar.on{opacity:1;background:rgba(201,162,74,.18);border-color:#c9a24a}
+.nhsaved{flex-direction:row;justify-content:center;gap:10px;width:100%;padding:12px;margin:0 0 6px}
