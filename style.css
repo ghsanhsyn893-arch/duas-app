@@ -967,3 +967,8 @@ button{touch-action:manipulation}
 .nxw{cursor:pointer;border-radius:6px;padding:1px 2px;color:inherit;opacity:.55;transition:opacity .15s}
 .nxw.nxd{opacity:.9}
 .nxw.nxc{opacity:1;background:rgba(201,162,74,.35);color:inherit;font-weight:700}
+.nzera{margin:8px 0;border-right:3px solid #c9a24a;padding-right:8px}
+.nzh{display:flex;align-items:center;gap:10px;width:100%;text-align:right;background:transparent;border:0;font:inherit;color:inherit;padding:10px 0}
+.nzdot{flex:0 0 auto;width:30px;height:30px;border-radius:50%;background:#0b3b2c;color:#e8c871;display:flex;align-items:center;justify-content:center;font-weight:700}
+.nzt{flex:1;display:flex;flex-direction:column;font-size:17px}
+.nzbody{margin:0 0 8px}
