@@ -967,8 +967,22 @@ button{touch-action:manipulation}
 .nxw{cursor:pointer;border-radius:6px;padding:1px 2px;color:inherit;opacity:.55;transition:opacity .15s}
 .nxw.nxd{opacity:.9}
 .nxw.nxc{opacity:1;background:rgba(201,162,74,.35);color:inherit;font-weight:700}
-.nzera{margin:8px 0;border-right:3px solid #c9a24a;padding-right:8px}
-.nzh{display:flex;align-items:center;gap:10px;width:100%;text-align:right;background:transparent;border:0;font:inherit;color:inherit;padding:10px 0}
-.nzdot{flex:0 0 auto;width:30px;height:30px;border-radius:50%;background:#0b3b2c;color:#e8c871;display:flex;align-items:center;justify-content:center;font-weight:700}
-.nzt{flex:1;display:flex;flex-direction:column;font-size:17px}
-.nzbody{margin:0 0 8px}
+
+.nzhero{margin:6px 0 10px;border-radius:20px;padding:20px 14px;text-align:center;color:#f6e9c8;background:linear-gradient(135deg,#4b3a1a,#8a6a2b 55%,#4b3a1a);border:1px solid #c9a24a}
+.nzh1{font-size:26px;font-weight:800;color:#fff3cf}.nzh2{margin-top:6px;display:inline-block;background:#0b3b2c;border:1px solid #c9a24a;border-radius:14px;padding:5px 14px;font-size:14px}
+.nznote{background:#f6efdc;border:1px solid #e2d3a8;border-radius:16px;padding:12px;font-size:14px;line-height:1.8;margin-bottom:12px;color:#3d3216}
+.nztl{position:relative;padding-right:0}
+.nzit{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
+.nzchip{flex:0 0 70px;margin-top:18px;text-align:center;font-size:13px;font-weight:700;background:#0b3b2c;color:#e8c871;border:1px solid #c9a24a;border-radius:14px;padding:6px 2px}
+.nzcard{flex:1;min-width:0;border:1px solid #e0d8c2;border-radius:18px;background:#fffdf7;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.nzhd{display:flex;align-items:center;gap:10px;width:100%;text-align:right;background:transparent;border:0;font:inherit;color:inherit;padding:12px}
+.nzico{flex:0 0 auto;width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,#e8d9a8,#b99645);display:flex;align-items:center;justify-content:center;font-size:24px}
+.nzt{flex:1;display:flex;flex-direction:column;gap:3px;font-size:16.5px}
+.nzbadge{align-self:flex-start;font-size:11.5px;background:#dff0e3;color:#1c5a32;border-radius:10px;padding:2px 8px}
+.nzbody{padding:0 10px 10px}
+.nznote2{font-size:13.5px;line-height:1.8;opacity:.9;margin:2px 0 8px;padding:8px;background:rgba(201,162,74,.12);border-radius:12px}
+.nzun{background:#eeeaf3;border-color:#d4cde0;margin-top:6px}
+:root[data-theme="dark"] .nzcard{background:#17211c;border-color:#27392f}
+:root[data-theme="dark"] .nznote{background:#2a2412;border-color:#4a3f1c;color:#ead9a6}
+:root[data-theme="dark"] .nzun{background:#1d1b26}
+.nzsrc{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
