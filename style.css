@@ -1008,4 +1008,4 @@ button{touch-action:manipulation}
 .lfpg{background:#f1e6c6;border-radius:12px;padding:4px 10px;font-size:12px;color:#5c4a1a}
 .lfcard{background:#fbf6e8;border:1.5px solid #cfae5e}
 .lftg{display:flex;gap:6px;margin:4px 0 8px}.lftgb{flex:1;padding:7px;border:1px solid #cfae5e;border-radius:10px;background:#fff8e1;color:#14573c;font:inherit;font-size:14px;cursor:pointer}.lftgb.on{background:#14573c;color:#fff}
-.lftxt{background:#fff;border-radius:10px;padding:14px;border:1px solid rgba(207,174,94,.5)}.lftxb{font-size:19px;line-height:2.1;color:#222}.lftxs{margin-top:10px;font-size:12px;color:#7a6320;border-top:1px dashed #cfae5e;padding-top:8px}
+.lftxt{background:#fff;border-radius:10px;padding:14px;border:1px solid rgba(207,174,94,.5)}.lftxb{font-size:19px;line-height:2.1;color:#222;white-space:pre-wrap}.lftxs{margin-top:10px;font-size:12px;color:#7a6320;border-top:1px dashed #cfae5e;padding-top:8px}
