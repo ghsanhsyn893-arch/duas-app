@@ -2315,58 +2315,81 @@
     }
     return false;
   }
+  function lifeShuffle(a) { var i, j, t; a = a.slice(); for (i = a.length - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  // يطرح الأسئلة واحداً بعد الآخر ولا يكشف الصح والغلط إلا في النهاية
+  function lifeRun(box, items, done) {
+    var i = 0, wrong = [];
+    function step() {
+      var it = items[i], used = false;
+      box.innerHTML = "";
+      box.appendChild(el("div", "lfqr", "السؤال " + (i + 1) + " من " + items.length));
+      box.appendChild(el("div", "lfqt", "❓ " + it.q.q));
+      var inp = el("input", "lfqi"); inp.type = "text"; inp.placeholder = "اكتب الجواب هنا"; inp.setAttribute("autocomplete", "off");
+      var send = el("button", "lfqn", i + 1 < items.length ? "التالي ⬅" : "صحّح");
+      var check = function () {
+        if (used || !lifeNorm(inp.value)) return;
+        used = true;
+        if (!lifeMatch(inp.value, it.q.a)) wrong.push(it);
+        i++; if (i < items.length) step(); else done(wrong);
+      };
+      send.onclick = check; inp.onkeydown = function (e) { if (e.keyCode === 13) check(); };
+      box.appendChild(inp); box.appendChild(send);
+    }
+    step();
+  }
   function lifeQuiz(list, src) {
-    var box = el("div", "lfq"), ix = Math.floor(Math.random() * list.length), good = 0, total = 0;
+    var box = el("div", "lfq");
     function live(on) {
       var host = box.parentNode && box.parentNode.parentNode; if (!host) return;
       host.classList.toggle("quizzing", on); box.classList.toggle("live", on);
       box.scrollIntoView({ block: "center" });
     }
+    function start() {
+      live(true);
+      lifeRun(box, lifeShuffle(list).map(function (q) { return { q: q }; }), end);
+    }
     function ready() {
       box.innerHTML = "";
-      var st = el("button", "lfqn", "📝 ابدأ السؤال"); st.onclick = function () { show(); live(true); };
+      var st = el("button", "lfqn", "📝 اختبر نفسك بهذه الصفحة"); st.onclick = start;
       box.appendChild(st);
-      box.appendChild(el("div", "lfqr", "اقرأ الصفحة زين قبل ما تبدي، لأنها تختفي لحد ما تجاوب." + (total ? " صحيح " + good + " من " + total + "." : "")));
+      box.appendChild(el("div", "lfqr", list.length + " أسئلة، ولا تعبر الصفحة إلا إذا أجبت عنها كلها صح. الصفحة تختفي أثناء الاختبار."));
     }
-    function show() {
-      var q = list[ix], done = false, res = el("div", "lfqr"), btns = [];
+    function end(wrong) {
+      live(false);
       box.innerHTML = "";
-      box.appendChild(el("div", "lfqt", "❓ " + q.q));
-      var right = q.o ? q.o[0] : q.a[0];
-      function finish(ok) {
-        done = true; total++; if (ok) good++;
-        live(false);
-        res.textContent = (ok ? "✅ أحسنت." : "❌ الجواب الصحيح: " + right + ".") + " 📖 " + src + " — صحيح " + good + " من " + total + ".";
-        var nx = el("button", "lfqn", "سؤال جديد ⬅"); nx.onclick = function () { ix = (ix + 1) % list.length; ready(); };
-        box.appendChild(nx);
+      box.appendChild(el("div", "lfqt", wrong.length ? "❌ لم تعبر: أصبت " + (list.length - wrong.length) + " من " + list.length + "." : "✅ أحسنت، عبرت الصفحة " + list.length + " من " + list.length + "."));
+      if (wrong.length) {
+        box.appendChild(el("div", "lfqr", "ارجع اقرأ الصفحة بتمعّن، فالجواب فيها. أخطأت في:"));
+        wrong.forEach(function (w) { box.appendChild(el("div", "lfqr", "• " + w.q.q)); });
       }
-      if (q.o) {
-        var opts = q.o.slice(), i, j, t;
-        for (i = opts.length - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = opts[i]; opts[i] = opts[j]; opts[j] = t; }
-        opts.forEach(function (o) {
-          var b = el("button", "lfqo", o);
-          b.onclick = function () {
-            if (done) return;
-            btns.forEach(function (x) { if (x.textContent === right) { x.className = "lfqo ok"; x.textContent = "✅ " + right; } });
-            if (o !== right) { b.className = "lfqo no"; b.textContent = "❌ " + o; }
-            finish(o === right);
-          };
-          btns.push(b); box.appendChild(b);
+      box.appendChild(el("div", "lfqr", "📖 " + src));
+      var nx = el("button", "lfqn", "أعد الاختبار ⬅"); nx.onclick = start; box.appendChild(nx);
+    }
+    ready(); return box;
+  }
+  function lifeExam() {
+    var N = 20, PASS = 18, box = el("div", "lfq"), pool = [];
+    LIFE.forEach(function (c) {
+      (NZMAN[c[0]] || []).forEach(function (it) {
+        (NZQ[it[0]] || []).forEach(function (q) {
+          pool.push({ q: q, src: c[1] + " — " + it[1] + (it[3] && it[1].indexOf(it[3]) < 0 ? "، " + it[3] : "") + "، ص" + it[2] });
         });
-      } else {
-        var inp = el("input", "lfqi"); inp.type = "text"; inp.placeholder = "اكتب الجواب هنا"; inp.setAttribute("autocomplete", "off");
-        var send = el("button", "lfqn", "تحقق");
-        var check = function () {
-          var v = lifeNorm(inp.value);
-          if (done || !v) return;
-          var ok = lifeMatch(inp.value, q.a);
-          inp.disabled = true; send.style.display = "none"; inp.className = "lfqi " + (ok ? "ok" : "no");
-          finish(ok);
-        };
-        send.onclick = check; inp.onkeydown = function (e) { if (e.keyCode === 13) check(); };
-        box.appendChild(inp); box.appendChild(send);
-      }
-      box.appendChild(res);
+      });
+    });
+    function start() { lifeRun(box, lifeShuffle(pool).slice(0, N), end); box.scrollIntoView({ block: "center" }); }
+    function ready() {
+      box.innerHTML = "";
+      box.appendChild(el("div", "lfqt", "🎓 الاختبار النهائي"));
+      box.appendChild(el("div", "lfqr", N + " سؤالاً عشوائياً من الفصول السبعة، بلا ذكر الفصل ولا المصدر. النجاح من " + PASS + "."));
+      var st = el("button", "lfqn", "ابدأ الاختبار"); st.onclick = start; box.appendChild(st);
+    }
+    function end(wrong) {
+      var ok = N - wrong.length;
+      box.innerHTML = "";
+      box.appendChild(el("div", "lfqt", (ok >= PASS ? "✅ نجحت: " : "❌ لم تنجح: ") + ok + " من " + N + "."));
+      if (wrong.length) box.appendChild(el("div", "lfqr", "راجع هذه المواضع:"));
+      wrong.forEach(function (w) { box.appendChild(el("div", "lfqr", "• " + w.q.q + " 📖 " + w.src)); });
+      var nx = el("button", "lfqn", "اختبار جديد ⬅"); nx.onclick = start; box.appendChild(nx);
     }
     ready(); return box;
   }
@@ -2412,6 +2435,7 @@
       b.onclick = function () { go({ type: "lifech", n: c[0] }); };
       viewEl.appendChild(b);
     });
+    viewEl.appendChild(lifeExam());
   }
   function renderLifeCh(v) {
     var c = null; LIFE.forEach(function (x) { if (x[0] === v.n) c = x; });
