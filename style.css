@@ -1041,3 +1041,7 @@ button{touch-action:manipulation}
 .dshfoot{color:#ffd97a;font-size:1.3em;margin:16px 0 4px}.dshnote{font-size:.8em;opacity:.75}
 .dshlock{padding:28px 14px}.dshbig{font-size:3.4em}.dshpin{display:block;margin:12px auto;width:230px;text-align:center;font-size:1.5em;letter-spacing:4px;direction:ltr;border-radius:12px;border:2px solid #d9a93a;padding:8px;background:#fff;color:#10392a}
 .dshbtn{background:#d9a93a;color:#10392a;border:0;border-radius:30px;padding:10px 44px;font-weight:bold;font-size:1.1em}
+.dshtabs{display:flex;gap:6px;margin:8px 0}.dshtabs button{flex:1;background:#172152;color:#eef1ff;border:1px solid #33407a;border-radius:20px;padding:8px}.dshtabs button.on{background:#d9a93a;color:#10392a;font-weight:bold}
+.dshfind{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid #33407a;background:#0a1130;color:#eef1ff;padding:9px}
+.dshpath{font-size:.8em;opacity:.75;margin:8px 0}.dshfile{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 4px;border-bottom:1px solid #2a356b;text-align:start;font-size:.85em}.dshfile span{overflow-wrap:anywhere;unicode-bidi:plaintext}.dshfile small{flex:none;opacity:.75}
+.dshbox .dshbtn{margin:10px 0}

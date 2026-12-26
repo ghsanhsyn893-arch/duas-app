@@ -5739,6 +5739,74 @@
     };
     box.appendChild(inp); box.appendChild(btn); box.appendChild(msg); viewEl.appendChild(box);
   }
+  // متصفح ملفات المستودعين وآخر التعديلات (قراءة فقط، والإدارة من موقع GitHub نفسه)
+  var dashTrees = {};
+  function dashOpenUrl(u) {
+    try { if (window.open(u, "_system")) return; } catch (e) {}
+    location.href = u;
+  }
+  function dashRepo(box) {
+    var GH = "ghsanhsyn893-arch/", repo = "duas-app", dir = "", max = 100;
+    function add(parent, tag, cls, text) { var n = el(tag, cls, text); parent.appendChild(n); return n; }
+    function size(n) { return "\u2066" + (n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : n >= 1024 ? Math.round(n / 1024) + " KB" : n + " B") + "\u2069"; }
+    add(box, "h3", null, "🗂 ملفات المستودع");
+    var tabs = add(box, "div", "dshtabs");
+    [["duas-app", "مستودع التطبيق"], ["Shia-Library", "مستودع المكتبة"]].forEach(function (t) {
+      var b = add(tabs, "button", t[0] === repo ? "on" : "", t[1]);
+      b.onclick = function () {
+        repo = t[0]; dir = ""; max = 100; q.value = "";
+        Array.prototype.forEach.call(tabs.children, function (x) { x.className = x === b ? "on" : ""; });
+        load();
+      };
+    });
+    var q = add(box, "input", "dshfind"); q.placeholder = "ابحث باسم الملف…"; q.oninput = function () { max = 100; draw(); };
+    var path = add(box, "div", "dshpath"), list = add(box, "div");
+    var gh = add(box, "button", "dshbtn", "إدارة على موقع GitHub");
+    gh.onclick = function () { dashOpenUrl("https://github.com/" + GH + repo); };
+    add(box, "h3", null, "📝 آخر التعديلات");
+    var log = add(box, "div");
+    function row(parent, a, b, fn) {
+      var r = add(parent, "div", "dshfile"); add(r, "span", null, a); add(r, "small", null, b);
+      if (fn) r.onclick = fn;
+    }
+    function draw() {
+      var all = dashTrees[repo]; if (!all) return;
+      list.textContent = "";
+      var term = q.value.trim().toLowerCase();
+      var rows = all.filter(function (f) {
+        if (term) return f.type === "blob" && f.path.toLowerCase().indexOf(term) >= 0;
+        return f.path.slice(0, f.path.lastIndexOf("/") + 1) === dir;
+      }).sort(function (a, b) { return (a.type === "tree" ? 0 : 1) - (b.type === "tree" ? 0 : 1) || (a.path < b.path ? -1 : 1); });
+      path.textContent = "\u2066/" + dir + "\u2069 — " + rows.length + " عنصر";
+      if (dir && !term) row(list, "⬅ رجوع", "", function () { dir = dir.replace(/[^\/]+\/$/, ""); max = 100; draw(); });
+      rows.slice(0, max).forEach(function (f) {
+        var name = term ? f.path : f.path.slice(dir.length);
+        if (f.type === "tree") row(list, "📁 " + name, "", function () { dir = f.path + "/"; max = 100; draw(); });
+        else row(list, "📄 " + name, size(f.size || 0), function () {
+          dashOpenUrl("https://github.com/" + GH + repo + "/blob/main/" + f.path.split("/").map(encodeURIComponent).join("/"));
+        });
+      });
+      if (rows.length > max) row(list, "⬇ عرض المزيد", "", function () { max += 200; draw(); });
+    }
+    function get(u) {
+      return fetch("https://api.github.com/repos/" + GH + u, { headers: { Accept: "application/vnd.github+json" } })
+        .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); });
+    }
+    function load() {
+      var mineRepo = repo;
+      list.textContent = "جارٍ التحميل…"; log.textContent = ""; path.textContent = "";
+      if (dashTrees[repo]) draw();
+      else get(repo + "/git/trees/main?recursive=1").then(function (j) {
+        dashTrees[mineRepo] = j.tree || []; if (repo === mineRepo) draw();
+      }).catch(function () { if (repo === mineRepo) list.textContent = "تعذّر تحميل الملفات، جرّب بعد قليل."; });
+      get(repo + "/commits?per_page=8").then(function (j) {
+        if (repo !== mineRepo) return;
+        log.textContent = "";
+        j.forEach(function (c) { row(log, String(c.commit.message).split("\n")[0], String(c.commit.author.date).slice(0, 10)); });
+      }).catch(function () { if (repo === mineRepo) log.textContent = "تعذّر"; });
+    }
+    load();
+  }
   function renderDash(v) {
     titleEl.textContent = "لوحة المراقبة";
     if (!v.open) { dashLock(v); return; }
@@ -5791,6 +5859,8 @@
     function line(label) { var d = add(info, "div", "dshline"); add(d, "span", null, label); return add(d, "b", null, "…"); }
     var rel = line("آخر إصدار منشور"), mine = line("إصدارك الحالي"), run = line("آخر بناء");
     mine.textContent = String(parseInt(APP_BUILD, 10) || "—");
+    var rn = line("المستودع"); rn.textContent = "ghsanhsyn893-arch/duas-app"; rn.dir = "ltr";
+    dashRepo(add(root, "div", "dshbox"));
     add(root, "div", "dshfoot", "اللَّهُمَّ عَجِّلْ لِوَلِيِّكَ الفَرَج");
     add(root, "p", "dshnote", "تحتاج إنترنت. عدّاد التنزيلات يبدأ من الصفر مع كل إصدار جديد.");
 
