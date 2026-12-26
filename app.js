@@ -477,6 +477,7 @@
     else if (v.type === "ibadat") renderIbadat();
     else if (v.type === "elibNotes") renderElNotes(v);
     else if (v.type === "homeCfg") renderHomeCfg();
+    else if (v.type === "dash") renderDash();
     updateTabs();
     applyAwake();
   }
@@ -5692,11 +5693,65 @@
     about.appendChild(el("p", "note",
       "الكتب المصوّرة في المكتبة محفوظة حقوق طباعتها لدور النشر وأصحابها، وهي للقراءة الشخصية فقط، " +
       "ولا يجوز نشرها أو توزيعها. وإن كنتَ صاحب حقٍّ وتودّ حذف كتابك فسنحذفه فوراً."));
+    var vr = el("p", "note", "رقم الإصدار: " + (parseInt(APP_BUILD, 10) || "—")), taps = 0;
+    vr.id = "verline";
+    vr.onclick = function () { taps++; if (taps >= 7) { taps = 0; go({ type: "dash" }); } };
+    about.appendChild(vr);
     var hb2 = el("button", "chip", "⚙ تخصيص الصفحة الرئيسية"); hb2.onclick = function () { go({ type: "homeCfg" }); };
     var sb2 = el("button", "chip", "📤 شارك التطبيق مع غيرك"); sb2.style.marginRight = "8px";
     sb2.onclick = function () { elShareText("تطبيق «أدعية وزيارات» — أدعية وزيارات وأحاديث بمصادرها الشيعية، مجاني وبدون إعلانات.\nhttps://github.com/ghsanhsyn893-arch/duas-app/releases/latest"); };
     var ab2 = el("div"); ab2.style.marginTop = "10px"; ab2.appendChild(hb2); ab2.appendChild(sb2); about.appendChild(ab2);
     viewEl.appendChild(about);
+  }
+
+  /* ---------------- لوحة المستودع (عرض فقط، بلا مفتاح) ---------------- */
+  function renderDash() {
+    titleEl.textContent = "لوحة المستودع";
+    var head = el("div"); head.style.cssText = "background:linear-gradient(135deg,#0f4432,#1b6b4b);border:2px solid #d9a93a;border-radius:18px;padding:18px;text-align:center;color:#ffe08a;margin-bottom:12px";
+    head.appendChild(el("div", null, "🕌 أدعية وزيارات"));
+    head.appendChild(el("div", null, "عرض فقط — لا تعديل ولا حذف"));
+    viewEl.appendChild(head);
+    var grid = el("div"); grid.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:10px";
+    viewEl.appendChild(grid);
+    function card(ic, label, val) {
+      var c = el("div"); c.style.cssText = "background:#fffdf6;color:#10392a;border:1.5px solid #d9a93a;border-radius:16px;padding:14px 8px;text-align:center";
+      c.appendChild(el("div", null, ic));
+      var v = el("b", null, val); v.style.cssText = "display:block;font-size:1.35em;margin:6px 0"; c.appendChild(v);
+      c.appendChild(el("small", null, label));
+      grid.appendChild(c); return v;
+    }
+    var vols = 0; BOOKS.forEach(function (b) { vols += (b.volumes || []).length; });
+    card("📚", "كتاب في المكتبة", String(BOOKS.length));
+    card("📖", "مجلد وجزء", String(vols));
+    var dl = card("⬇️", "تنزيلات الإصدار الحالي", "…");
+    var rel = card("📲", "آخر إصدار منشور", "…");
+    var run = card("🛠", "آخر بناء", "…");
+    var s1 = card("💾", "حجم مستودع التطبيق", "…");
+    var s2 = card("🗄", "حجم مستودع المكتبة", "…");
+    var st = card("🕒", "تاريخ النشر", "…");
+    s1.dir = s2.dir = "ltr";
+    viewEl.appendChild(el("p", "note", "تحتاج إنترنت. عدّاد التنزيلات يبدأ من الصفر مع كل إصدار جديد."));
+    var API = "https://api.github.com/repos/ghsanhsyn893-arch/";
+    function get(u, ok, targets) {
+      fetch(u, { cache: "no-cache", headers: { Accept: "application/vnd.github+json" } })
+        .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
+        .then(ok)
+        .catch(function () { targets.forEach(function (t) { t.textContent = "تعذّر"; }); });
+    }
+    function gb(kb) { return (kb / 1048576).toFixed(2) + " GB"; }
+    get(REL_API, function (j) {
+      var a = (j.assets || []).filter(function (x) { return x.name === "duas-app.apk"; })[0];
+      var m = /build:(\d+)/.exec(j.body || "");
+      dl.textContent = a ? String(a.download_count) : "—";
+      rel.textContent = m ? m[1] : "—";
+      st.textContent = String(j.published_at || "—").slice(0, 10);
+    }, [dl, rel, st]);
+    get(API + "duas-app/actions/runs?per_page=20", function (j) {
+      var r = (j.workflow_runs || []).filter(function (x) { return x.name === "Build APK"; })[0];
+      run.textContent = !r ? "—" : r.status !== "completed" ? "⏳ جارٍ" : r.conclusion === "success" ? "✅ ناجح" : "❌ فشل";
+    }, [run]);
+    get(API + "duas-app", function (j) { s1.textContent = gb(j.size); }, [s1]);
+    get(API + "Shia-Library", function (j) { s2.textContent = gb(j.size); }, [s2]);
   }
 
   /* ---------------- الإشعارات (أندرويد) ---------------- */
