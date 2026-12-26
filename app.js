@@ -477,7 +477,7 @@
     else if (v.type === "ibadat") renderIbadat();
     else if (v.type === "elibNotes") renderElNotes(v);
     else if (v.type === "homeCfg") renderHomeCfg();
-    else if (v.type === "dash") renderDash();
+    else if (v.type === "dash") renderDash(v);
     updateTabs();
     applyAwake();
   }
@@ -5704,54 +5704,123 @@
     viewEl.appendChild(about);
   }
 
-  /* ---------------- لوحة المستودع (عرض فقط، بلا مفتاح) ---------------- */
-  function renderDash() {
-    titleEl.textContent = "لوحة المستودع";
-    var head = el("div"); head.style.cssText = "background:linear-gradient(135deg,#0f4432,#1b6b4b);border:2px solid #d9a93a;border-radius:18px;padding:18px;text-align:center;color:#ffe08a;margin-bottom:12px";
-    head.appendChild(el("div", null, "🕌 أدعية وزيارات"));
-    head.appendChild(el("div", null, "عرض فقط — لا تعديل ولا حذف"));
-    viewEl.appendChild(head);
-    var grid = el("div"); grid.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:10px";
-    viewEl.appendChild(grid);
-    function card(ic, label, val) {
-      var c = el("div"); c.style.cssText = "background:#fffdf6;color:#10392a;border:1.5px solid #d9a93a;border-radius:16px;padding:14px 8px;text-align:center";
-      c.appendChild(el("div", null, ic));
-      var v = el("b", null, val); v.style.cssText = "display:block;font-size:1.35em;margin:6px 0"; c.appendChild(v);
-      c.appendChild(el("small", null, label));
-      grid.appendChild(c); return v;
+  /* ---------------- لوحة المراقبة (عرض فقط، بلا مفتاح) ---------------- */
+  var DASH_HASH = "__DASH_HASH__"; // يضعه البناء من أسرار المستودع
+  function dashHash(code) {
+    var enc = new TextEncoder();
+    return crypto.subtle.importKey("raw", enc.encode(code), "PBKDF2", false, ["deriveBits"]).then(function (k) {
+      return crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode("duas-dash-v1"), iterations: 200000, hash: "SHA-256" }, k, 256);
+    }).then(function (buf) {
+      return Array.prototype.map.call(new Uint8Array(buf), function (x) { return (x < 16 ? "0" : "") + x.toString(16); }).join("");
+    });
+  }
+  function dashLock(v) {
+    var box = el("div", "dsh dshlock");
+    box.appendChild(el("div", "dshbig", "🔐"));
+    box.appendChild(el("h3", null, "أدخل الرمز السري"));
+    var msg = el("p", null, "");
+    if (!/^[0-9a-f]{64}$/.test(DASH_HASH)) {
+      msg.textContent = "الرمز لم يُضبط بعد في هذا الإصدار.";
+      box.appendChild(msg); viewEl.appendChild(box); return;
+    }
+    var inp = el("input", "dshpin"); inp.type = "password"; inp.setAttribute("inputmode", "numeric"); inp.maxLength = 10; inp.setAttribute("autocomplete", "off");
+    var btn = el("button", "dshbtn", "دخول");
+    btn.onclick = function () {
+      var st = elJ("dashTry", { n: 0, until: 0 });
+      if (Date.now() < st.until) { msg.textContent = "محاولات كثيرة، انتظر دقيقة."; return; }
+      btn.disabled = true; msg.textContent = "جارٍ التحقق…";
+      dashHash(inp.value.trim()).then(function (h) {
+        btn.disabled = false;
+        if (h === DASH_HASH) { localStorage.removeItem("dashTry"); v.open = true; render(); return; }
+        st.n++; if (st.n >= 5) st = { n: 0, until: Date.now() + 60000 };
+        localStorage.setItem("dashTry", JSON.stringify(st));
+        inp.value = ""; msg.textContent = "الرمز غير صحيح.";
+      }).catch(function () { btn.disabled = false; msg.textContent = "تعذّر التحقق على هذا الجهاز."; });
+    };
+    box.appendChild(inp); box.appendChild(btn); box.appendChild(msg); viewEl.appendChild(box);
+  }
+  function renderDash(v) {
+    titleEl.textContent = "لوحة المراقبة";
+    if (!v.open) { dashLock(v); return; }
+    var root = el("div", "dsh"); viewEl.appendChild(root);
+    function add(parent, tag, cls, text) { var n = el(tag, cls, text); parent.appendChild(n); return n; }
+    var head = add(root, "div", "dshhead");
+    head.innerHTML = '<svg viewBox="0 0 320 110" aria-hidden="true"><g fill="#e0b04a"><rect x="62" y="38" width="10" height="72"/><rect x="248" y="38" width="10" height="72"/><rect x="58" y="36" width="18" height="6"/><rect x="244" y="36" width="18" height="6"/><path d="M62 36q1-14 5-18q4 4 5 18zM248 36q1-14 5-18q4 4 5 18z"/><path d="M125 82c-10-14-8-34 14-47c10-6 18-12 21-20c3 8 11 14 21 20c22 13 24 33 14 47z"/><rect x="120" y="82" width="80" height="6"/><rect x="100" y="88" width="120" height="22"/></g><rect x="159" y="1" width="2" height="15" fill="#e0b04a"/><path d="M159 2l-22 1 5 6-5 6 22-1z" fill="#c4121f"/></svg>';
+    add(head, "h2", null, "أدعية وزيارات");
+    add(head, "div", null, "خدمة لزوار أهل البيت (عليهم السلام)");
+    try { add(head, "small", null, new Date().toLocaleDateString("ar-IQ", { weekday: "long", year: "numeric", month: "long", day: "numeric" })); } catch (e) {}
+    var safe = add(root, "div", "dshsafe");
+    add(safe, "b", null, "🔒 قراءة فقط");
+    add(safe, "span", null, "تعرض المعلومات فقط، ولا توجد صلاحيات تعديل أو حذف.");
+    var stats = add(root, "div", "dshgrid");
+    function stat(cls, ic, label, val) {
+      var c = add(stats, "div", "dshstat " + cls); add(c, "i", null, ic);
+      var b = add(c, "b", null, val); add(c, "span", null, label); return b;
     }
     var vols = 0; BOOKS.forEach(function (b) { vols += (b.volumes || []).length; });
-    card("📚", "كتاب في المكتبة", String(BOOKS.length));
-    card("📖", "مجلد وجزء", String(vols));
-    var dl = card("⬇️", "تنزيلات الإصدار الحالي", "…");
-    var rel = card("📲", "آخر إصدار منشور", "…");
-    var run = card("🛠", "آخر بناء", "…");
-    var s1 = card("💾", "حجم مستودع التطبيق", "…");
-    var s2 = card("🗄", "حجم مستودع المكتبة", "…");
-    var st = card("🕒", "تاريخ النشر", "…");
-    s1.dir = s2.dir = "ltr";
-    viewEl.appendChild(el("p", "note", "تحتاج إنترنت. عدّاد التنزيلات يبدأ من الصفر مع كل إصدار جديد."));
+    var voiced = Object.keys(ITEMS).filter(function (k) { return ITEMS[k].audio; }).length;
+    stat("p", "📖", "كتاب شيعي", String(BOOKS.length));
+    stat("g", "🎧", "دعاء وزيارة بالصوت", String(voiced));
+    var total = stat("u", "🗄", "إجمالي التخزين", "…"); total.dir = "ltr";
+    var when = stat("s", "🔄", "آخر تحديث", "…");
+
+    var chart = add(root, "div", "dshbox"); add(chart, "h3", null, "📊 توزيع التخزين");
+    var row = add(chart, "div", "dshrow"), ring = add(row, "div", "dshring"), hole = add(ring, "span", null, "…"); hole.dir = "ltr";
+    var legend = add(row, "div"), l1 = add(legend, "div", "dshl1", "● مستودع التطبيق"), l2 = add(legend, "div", "dshl2", "● مستودع المكتبة");
+
+    var cont = add(root, "div", "dshbox"); add(cont, "h3", null, "📁 المحتويات");
+    var folders = add(cont, "div", "dshfold");
+    function folder(label, val) { var f = add(folders, "div"); add(f, "i", null, "📁"); var b = add(f, "b", null, val); add(f, "span", null, label); return b; }
+    folder("كتاب", String(BOOKS.length));
+    folder("مجلد وجزء", String(vols));
+    var nahj = folder("صوت نهج البلاغة", "…");
+    var dl = folder("تنزيلات الإصدار", "…");
+
+    var prev = add(root, "div", "dshbox"); add(prev, "h3", null, "⭐ معاينة بعض الكتب");
+    var shelf = add(prev, "div", "dshshelf");
+    ["kafi_usul", "bihar", "nahj"].forEach(function (id) {
+      var bk = findBook(id); if (!bk) return;
+      var f = add(shelf, "figure"), img = add(f, "img"); img.alt = bk.title;
+      img.onerror = function () { img.style.visibility = "hidden"; };
+      coverSrc(img, id);
+      add(f, "figcaption", null, bk.title);
+      f.onclick = function () { go({ type: "book", id: id }); };
+    });
+
+    var info = add(root, "div", "dshbox"); add(info, "h3", null, "ℹ️ معلومات الإصدار");
+    function line(label) { var d = add(info, "div", "dshline"); add(d, "span", null, label); return add(d, "b", null, "…"); }
+    var rel = line("آخر إصدار منشور"), mine = line("إصدارك الحالي"), run = line("آخر بناء");
+    mine.textContent = String(parseInt(APP_BUILD, 10) || "—");
+    add(root, "div", "dshfoot", "اللَّهُمَّ عَجِّلْ لِوَلِيِّكَ الفَرَج");
+    add(root, "p", "dshnote", "تحتاج إنترنت. عدّاد التنزيلات يبدأ من الصفر مع كل إصدار جديد.");
+
     var API = "https://api.github.com/repos/ghsanhsyn893-arch/";
-    function get(u, ok, targets) {
-      fetch(u, { cache: "no-cache", headers: { Accept: "application/vnd.github+json" } })
+    function get(u, targets) {
+      return fetch(u, { cache: "no-cache", headers: { Accept: "application/vnd.github+json" } })
         .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
-        .then(ok)
-        .catch(function () { targets.forEach(function (t) { t.textContent = "تعذّر"; }); });
+        .catch(function (e) { targets.forEach(function (t) { t.textContent = "تعذّر"; }); throw e; });
     }
-    function gb(kb) { return (kb / 1048576).toFixed(2) + " GB"; }
-    get(REL_API, function (j) {
+    function none() {}
+    function gb(kb) { return "\u2066" + (kb / 1048576).toFixed(2) + " GB\u2069"; }
+    get(REL_API, [dl, rel, when]).then(function (j) {
       var a = (j.assets || []).filter(function (x) { return x.name === "duas-app.apk"; })[0];
       var m = /build:(\d+)/.exec(j.body || "");
       dl.textContent = a ? String(a.download_count) : "—";
       rel.textContent = m ? m[1] : "—";
-      st.textContent = String(j.published_at || "—").slice(0, 10);
-    }, [dl, rel, st]);
-    get(API + "duas-app/actions/runs?per_page=20", function (j) {
+      when.textContent = String(j.published_at || "—").slice(0, 10);
+    }).catch(none);
+    get(API + "duas-app/actions/runs?per_page=20", [run]).then(function (j) {
       var r = (j.workflow_runs || []).filter(function (x) { return x.name === "Build APK"; })[0];
       run.textContent = !r ? "—" : r.status !== "completed" ? "⏳ جارٍ" : r.conclusion === "success" ? "✅ ناجح" : "❌ فشل";
-    }, [run]);
-    get(API + "duas-app", function (j) { s1.textContent = gb(j.size); }, [s1]);
-    get(API + "Shia-Library", function (j) { s2.textContent = gb(j.size); }, [s2]);
+    }).catch(none);
+    get(API + "Shia-Library/contents/audio", [nahj]).then(function (j) { nahj.textContent = String(j.length); }).catch(none);
+    Promise.all([get(API + "duas-app", [total, hole]), get(API + "Shia-Library", [total, hole])]).then(function (r) {
+      var x = r[0].size, y = r[1].size, pc = Math.round(x * 1000 / (x + y)) / 10;
+      total.textContent = hole.textContent = gb(x + y);
+      ring.style.background = "conic-gradient(#3b9cff 0 " + pc + "%, #b15cf0 " + pc + "% 100%)";
+      l1.textContent = "● مستودع التطبيق " + gb(x) + " — " + pc + "%";
+      l2.textContent = "● مستودع المكتبة " + gb(y) + " — " + (Math.round((100 - pc) * 10) / 10) + "%";
+    }).catch(none);
   }
 
   /* ---------------- الإشعارات (أندرويد) ---------------- */

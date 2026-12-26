@@ -27,11 +27,14 @@ jobs:
           java-version: 17
 
       - name: Prepare web folder
+        env:
+          DASH_HASH: ${{ secrets.DASH_HASH }}
         run: |
           mkdir -p www assets
           cp index.html style.css app.js data.js www/
           cp -r pdfjs www/
           sed -i "s/__BUILD__/${{ github.run_number }}/" www/app.js
+          if printf '%s' "$DASH_HASH" | grep -qE '^[0-9a-f]{64}$'; then sed -i "s/__DASH_HASH__/$DASH_HASH/" www/app.js; fi
           cp icon-only.png assets/ || true
 
       # خطوات تنزيل مكتبات خارجية: بدون أي أسرار
