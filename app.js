@@ -444,6 +444,8 @@
     destroySplit();
     if (io) { io.disconnect(); io = null; }
     btnBack.hidden = stack.length <= 1;
+    viewEl.classList.toggle("wide", v.type === "dash");
+    dashDoor(v.type === "tasbih");
     if (v.type === "home") renderHome();
     else if (v.type === "cat") renderCat(v);
     else if (v.type === "item") renderItem(v);
@@ -5693,10 +5695,7 @@
     about.appendChild(el("p", "note",
       "الكتب المصوّرة في المكتبة محفوظة حقوق طباعتها لدور النشر وأصحابها، وهي للقراءة الشخصية فقط، " +
       "ولا يجوز نشرها أو توزيعها. وإن كنتَ صاحب حقٍّ وتودّ حذف كتابك فسنحذفه فوراً."));
-    var vr = el("p", "note", "رقم الإصدار: " + (parseInt(APP_BUILD, 10) || "—")), taps = 0;
-    vr.id = "verline";
-    vr.onclick = function () { taps++; if (taps >= 7) { taps = 0; go({ type: "dash" }); } };
-    about.appendChild(vr);
+    about.appendChild(el("p", "note", "رقم الإصدار: " + (parseInt(APP_BUILD, 10) || "—")));
     var hb2 = el("button", "chip", "⚙ تخصيص الصفحة الرئيسية"); hb2.onclick = function () { go({ type: "homeCfg" }); };
     var sb2 = el("button", "chip", "📤 شارك التطبيق مع غيرك"); sb2.style.marginRight = "8px";
     sb2.onclick = function () { elShareText("تطبيق «أدعية وزيارات» — أدعية وزيارات وأحاديث بمصادرها الشيعية، مجاني وبدون إعلانات.\nhttps://github.com/ghsanhsyn893-arch/duas-app/releases/latest"); };
@@ -5706,6 +5705,16 @@
 
   /* ---------------- لوحة المراقبة (عرض فقط، بلا مفتاح) ---------------- */
   var DASH_HASH = "__DASH_HASH__"; // يضعه البناء من أسرار المستودع
+  // المدخل: ضغطة مطوّلة (٥ ثوانٍ) على عنوان صفحة المسبحة
+  var dashPress = 0;
+  function dashDoor(on) {
+    var stop = function () { clearTimeout(dashPress); };
+    stop();
+    titleEl.style.userSelect = titleEl.style.webkitUserSelect = on ? "none" : "";
+    titleEl.onpointerdown = on ? function () { stop(); dashPress = setTimeout(function () { go({ type: "dash" }); }, 5000); } : null;
+    titleEl.onpointerup = titleEl.onpointerleave = titleEl.onpointercancel = stop;
+    titleEl.oncontextmenu = on ? function (e) { e.preventDefault(); } : null;
+  }
   function dashHash(code) {
     var enc = new TextEncoder();
     return crypto.subtle.importKey("raw", enc.encode(code), "PBKDF2", false, ["deriveBits"]).then(function (k) {
@@ -5723,21 +5732,29 @@
       msg.textContent = "الرمز لم يُضبط بعد في هذا الإصدار.";
       box.appendChild(msg); viewEl.appendChild(box); return;
     }
-    var inp = el("input", "dshpin"); inp.type = "password"; inp.setAttribute("inputmode", "numeric"); inp.maxLength = 10; inp.setAttribute("autocomplete", "off");
+    // الحظر مربوط بالرمز الحالي: تغيير السر وبناء إصدار جديد يرفعه
+    if (localStorage.getItem("dashBan") === DASH_HASH) {
+      msg.textContent = "هذا الجهاز محظور من الدخول."; box.appendChild(msg); viewEl.appendChild(box); return;
+    }
+    var inp = el("input", "dshpin"); inp.type = "password"; inp.maxLength = 30; inp.setAttribute("autocomplete", "off"); inp.setAttribute("autocapitalize", "off"); inp.setAttribute("spellcheck", "false");
+    var eye = el("button", "chip", "👁 إظهار");
+    eye.onclick = function () { inp.type = inp.type === "password" ? "text" : "password"; };
     var btn = el("button", "dshbtn", "دخول");
     btn.onclick = function () {
-      var st = elJ("dashTry", { n: 0, until: 0 });
-      if (Date.now() < st.until) { msg.textContent = "محاولات كثيرة، انتظر دقيقة."; return; }
+      var code = inp.value.toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (code.length !== 20) { msg.textContent = "الرمز ٢٠ خانة (هذه لا تُحسب محاولة)."; return; }
+      var st = elJ("dashTry", { h: "", n: 0 });
+      var n = (st.h === DASH_HASH ? st.n : 0) + 1;
+      localStorage.setItem("dashTry", JSON.stringify({ h: DASH_HASH, n: n }));
       btn.disabled = true; msg.textContent = "جارٍ التحقق…";
-      dashHash(inp.value.trim()).then(function (h) {
+      dashHash(code).then(function (h) {
         btn.disabled = false;
         if (h === DASH_HASH) { localStorage.removeItem("dashTry"); v.open = true; render(); return; }
-        st.n++; if (st.n >= 5) st = { n: 0, until: Date.now() + 60000 };
-        localStorage.setItem("dashTry", JSON.stringify(st));
-        inp.value = ""; msg.textContent = "الرمز غير صحيح.";
-      }).catch(function () { btn.disabled = false; msg.textContent = "تعذّر التحقق على هذا الجهاز."; });
+        if (n >= 2) { localStorage.setItem("dashBan", DASH_HASH); render(); return; }
+        inp.value = ""; msg.textContent = "الرمز غير صحيح. بقيت محاولة واحدة، وبعدها يُحظر الجهاز.";
+      }).catch(function () { btn.disabled = false; localStorage.removeItem("dashTry"); msg.textContent = "تعذّر التحقق على هذا الجهاز."; });
     };
-    box.appendChild(inp); box.appendChild(btn); box.appendChild(msg); viewEl.appendChild(box);
+    box.appendChild(inp); box.appendChild(eye); box.appendChild(btn); box.appendChild(msg); viewEl.appendChild(box);
   }
   // متصفح ملفات المستودعين وآخر التعديلات (قراءة فقط، والإدارة من موقع GitHub نفسه)
   var dashTrees = {};

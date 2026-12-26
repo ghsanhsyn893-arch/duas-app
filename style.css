@@ -1039,9 +1039,18 @@ button{touch-action:manipulation}
 .dshshelf{display:flex;justify-content:center;gap:10px}.dshshelf figure{margin:0;width:30%;font-size:.75em}.dshshelf img{width:100%;aspect-ratio:260/366;object-fit:cover;border-radius:8px;border:1px solid #d9a93a}
 .dshline{display:flex;justify-content:space-between;padding:8px 4px;border-bottom:1px solid #2a356b}
 .dshfoot{color:#ffd97a;font-size:1.3em;margin:16px 0 4px}.dshnote{font-size:.8em;opacity:.75}
-.dshlock{padding:28px 14px}.dshbig{font-size:3.4em}.dshpin{display:block;margin:12px auto;width:230px;text-align:center;font-size:1.5em;letter-spacing:4px;direction:ltr;border-radius:12px;border:2px solid #d9a93a;padding:8px;background:#fff;color:#10392a}
+.dshlock{padding:28px 14px}.dshbig{font-size:3.4em}.dshpin{display:block;margin:12px auto;width:100%;max-width:340px;box-sizing:border-box;text-align:center;font-size:1.3em;letter-spacing:1px;direction:ltr;border-radius:12px;border:2px solid #d9a93a;padding:8px;background:#fff;color:#10392a}
 .dshbtn{background:#d9a93a;color:#10392a;border:0;border-radius:30px;padding:10px 44px;font-weight:bold;font-size:1.1em}
 .dshtabs{display:flex;gap:6px;margin:8px 0}.dshtabs button{flex:1;background:#172152;color:#eef1ff;border:1px solid #33407a;border-radius:20px;padding:8px}.dshtabs button.on{background:#d9a93a;color:#10392a;font-weight:bold}
 .dshfind{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid #33407a;background:#0a1130;color:#eef1ff;padding:9px}
 .dshpath{font-size:.8em;opacity:.75;margin:8px 0}.dshfile{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 4px;border-bottom:1px solid #2a356b;text-align:start;font-size:.85em}.dshfile span{overflow-wrap:anywhere;unicode-bidi:plaintext}.dshfile small{flex:none;opacity:.75}
 .dshbox .dshbtn{margin:10px 0}
+.dshlock .chip{display:block;margin:0 auto 10px}
+@media (min-width:700px){
+main.wide{max-width:1200px}
+.dsh:not(.dshlock){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px;align-content:start}
+.dsh:not(.dshlock)>*{grid-column:1/-1}
+.dsh:not(.dshlock)>.dshbox:not(:has(.dshtabs)){grid-column:auto}
+.dshgrid{grid-template-columns:repeat(4,1fr)}
+.dshhead svg{max-width:240px}
+}
