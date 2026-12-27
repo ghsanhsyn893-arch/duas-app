@@ -81,6 +81,7 @@ jobs:
           path: |
             duas-app.apk
             duas-app.apk.sha256
+          retention-days: 1
 
   release:
     needs: build
