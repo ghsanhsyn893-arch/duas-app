@@ -444,8 +444,6 @@
     destroySplit();
     if (io) { io.disconnect(); io = null; }
     btnBack.hidden = stack.length <= 1;
-    viewEl.classList.toggle("wide", v.type === "dash");
-    dashDoor(v.type === "tasbih");
     if (v.type === "home") renderHome();
     else if (v.type === "cat") renderCat(v);
     else if (v.type === "item") renderItem(v);
@@ -479,7 +477,6 @@
     else if (v.type === "ibadat") renderIbadat();
     else if (v.type === "elibNotes") renderElNotes(v);
     else if (v.type === "homeCfg") renderHomeCfg();
-    else if (v.type === "dash") renderDash(v);
     updateTabs();
     applyAwake();
   }
@@ -5695,219 +5692,11 @@
     about.appendChild(el("p", "note",
       "الكتب المصوّرة في المكتبة محفوظة حقوق طباعتها لدور النشر وأصحابها، وهي للقراءة الشخصية فقط، " +
       "ولا يجوز نشرها أو توزيعها. وإن كنتَ صاحب حقٍّ وتودّ حذف كتابك فسنحذفه فوراً."));
-    about.appendChild(el("p", "note", "رقم الإصدار: " + (parseInt(APP_BUILD, 10) || "—")));
     var hb2 = el("button", "chip", "⚙ تخصيص الصفحة الرئيسية"); hb2.onclick = function () { go({ type: "homeCfg" }); };
     var sb2 = el("button", "chip", "📤 شارك التطبيق مع غيرك"); sb2.style.marginRight = "8px";
     sb2.onclick = function () { elShareText("تطبيق «أدعية وزيارات» — أدعية وزيارات وأحاديث بمصادرها الشيعية، مجاني وبدون إعلانات.\nhttps://github.com/ghsanhsyn893-arch/duas-app/releases/latest"); };
     var ab2 = el("div"); ab2.style.marginTop = "10px"; ab2.appendChild(hb2); ab2.appendChild(sb2); about.appendChild(ab2);
     viewEl.appendChild(about);
-  }
-
-  /* ---------------- لوحة المراقبة (عرض فقط، بلا مفتاح) ---------------- */
-  var DASH_HASH = "__DASH_HASH__"; // يضعه البناء من أسرار المستودع
-  // المدخل: ضغطة مطوّلة (٥ ثوانٍ) على عنوان صفحة المسبحة
-  var dashPress = 0;
-  function dashDoor(on) {
-    var stop = function () { clearTimeout(dashPress); };
-    stop();
-    titleEl.style.userSelect = titleEl.style.webkitUserSelect = on ? "none" : "";
-    titleEl.onpointerdown = on ? function () { stop(); dashPress = setTimeout(function () { go({ type: "dash" }); }, 5000); } : null;
-    titleEl.onpointerup = titleEl.onpointerleave = titleEl.onpointercancel = stop;
-    titleEl.oncontextmenu = on ? function (e) { e.preventDefault(); } : null;
-  }
-  function dashHash(code) {
-    var enc = new TextEncoder();
-    return crypto.subtle.importKey("raw", enc.encode(code), "PBKDF2", false, ["deriveBits"]).then(function (k) {
-      return crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode("duas-dash-v1"), iterations: 200000, hash: "SHA-256" }, k, 256);
-    }).then(function (buf) {
-      return Array.prototype.map.call(new Uint8Array(buf), function (x) { return (x < 16 ? "0" : "") + x.toString(16); }).join("");
-    });
-  }
-  function dashLock(v) {
-    var box = el("div", "dsh dshlock");
-    box.appendChild(el("div", "dshbig", "🔐"));
-    box.appendChild(el("h3", null, "أدخل الرمز السري"));
-    var msg = el("p", null, "");
-    if (!/^[0-9a-f]{64}$/.test(DASH_HASH)) {
-      msg.textContent = "الرمز لم يُضبط بعد في هذا الإصدار.";
-      box.appendChild(msg); viewEl.appendChild(box); return;
-    }
-    // الحظر مربوط بالرمز الحالي: تغيير السر وبناء إصدار جديد يرفعه
-    if (localStorage.getItem("dashBan") === DASH_HASH) {
-      msg.textContent = "هذا الجهاز محظور من الدخول."; box.appendChild(msg); viewEl.appendChild(box); return;
-    }
-    var inp = el("input", "dshpin"); inp.type = "password"; inp.maxLength = 30; inp.setAttribute("autocomplete", "off"); inp.setAttribute("autocapitalize", "off"); inp.setAttribute("spellcheck", "false");
-    var eye = el("button", "chip", "👁 إظهار");
-    eye.onclick = function () { inp.type = inp.type === "password" ? "text" : "password"; };
-    var btn = el("button", "dshbtn", "دخول");
-    btn.onclick = function () {
-      var code = inp.value.toLowerCase().replace(/[^a-z0-9]/g, "");
-      if (code.length !== 20) { msg.textContent = "الرمز ٢٠ خانة (هذه لا تُحسب محاولة)."; return; }
-      var st = elJ("dashTry", { h: "", n: 0 });
-      var n = (st.h === DASH_HASH ? st.n : 0) + 1;
-      localStorage.setItem("dashTry", JSON.stringify({ h: DASH_HASH, n: n }));
-      btn.disabled = true; msg.textContent = "جارٍ التحقق…";
-      dashHash(code).then(function (h) {
-        btn.disabled = false;
-        if (h === DASH_HASH) { localStorage.removeItem("dashTry"); v.open = true; render(); return; }
-        if (n >= 2) { localStorage.setItem("dashBan", DASH_HASH); render(); return; }
-        inp.value = ""; msg.textContent = "الرمز غير صحيح. بقيت محاولة واحدة، وبعدها يُحظر الجهاز.";
-      }).catch(function () { btn.disabled = false; localStorage.removeItem("dashTry"); msg.textContent = "تعذّر التحقق على هذا الجهاز."; });
-    };
-    box.appendChild(inp); box.appendChild(eye); box.appendChild(btn); box.appendChild(msg); viewEl.appendChild(box);
-  }
-  // متصفح ملفات المستودعين وآخر التعديلات (قراءة فقط، والإدارة من موقع GitHub نفسه)
-  var dashTrees = {};
-  function dashOpenUrl(u) {
-    try { if (window.open(u, "_system")) return; } catch (e) {}
-    location.href = u;
-  }
-  function dashRepo(box) {
-    var GH = "ghsanhsyn893-arch/", repo = "duas-app", dir = "", max = 100;
-    function add(parent, tag, cls, text) { var n = el(tag, cls, text); parent.appendChild(n); return n; }
-    function size(n) { return "\u2066" + (n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : n >= 1024 ? Math.round(n / 1024) + " KB" : n + " B") + "\u2069"; }
-    add(box, "h3", null, "🗂 ملفات المستودع");
-    var tabs = add(box, "div", "dshtabs");
-    [["duas-app", "مستودع التطبيق"], ["Shia-Library", "مستودع المكتبة"]].forEach(function (t) {
-      var b = add(tabs, "button", t[0] === repo ? "on" : "", t[1]);
-      b.onclick = function () {
-        repo = t[0]; dir = ""; max = 100; q.value = "";
-        Array.prototype.forEach.call(tabs.children, function (x) { x.className = x === b ? "on" : ""; });
-        load();
-      };
-    });
-    var q = add(box, "input", "dshfind"); q.placeholder = "ابحث باسم الملف…"; q.oninput = function () { max = 100; draw(); };
-    var path = add(box, "div", "dshpath"), list = add(box, "div");
-    var gh = add(box, "button", "dshbtn", "إدارة على موقع GitHub");
-    gh.onclick = function () { dashOpenUrl("https://github.com/" + GH + repo); };
-    add(box, "h3", null, "📝 آخر التعديلات");
-    var log = add(box, "div");
-    function row(parent, a, b, fn) {
-      var r = add(parent, "div", "dshfile"); add(r, "span", null, a); add(r, "small", null, b);
-      if (fn) r.onclick = fn;
-    }
-    function draw() {
-      var all = dashTrees[repo]; if (!all) return;
-      list.textContent = "";
-      var term = q.value.trim().toLowerCase();
-      var rows = all.filter(function (f) {
-        if (term) return f.type === "blob" && f.path.toLowerCase().indexOf(term) >= 0;
-        return f.path.slice(0, f.path.lastIndexOf("/") + 1) === dir;
-      }).sort(function (a, b) { return (a.type === "tree" ? 0 : 1) - (b.type === "tree" ? 0 : 1) || (a.path < b.path ? -1 : 1); });
-      path.textContent = "\u2066/" + dir + "\u2069 — " + rows.length + " عنصر";
-      if (dir && !term) row(list, "⬅ رجوع", "", function () { dir = dir.replace(/[^\/]+\/$/, ""); max = 100; draw(); });
-      rows.slice(0, max).forEach(function (f) {
-        var name = term ? f.path : f.path.slice(dir.length);
-        if (f.type === "tree") row(list, "📁 " + name, "", function () { dir = f.path + "/"; max = 100; draw(); });
-        else row(list, "📄 " + name, size(f.size || 0), function () {
-          dashOpenUrl("https://github.com/" + GH + repo + "/blob/main/" + f.path.split("/").map(encodeURIComponent).join("/"));
-        });
-      });
-      if (rows.length > max) row(list, "⬇ عرض المزيد", "", function () { max += 200; draw(); });
-    }
-    function get(u) {
-      return fetch("https://api.github.com/repos/" + GH + u, { headers: { Accept: "application/vnd.github+json" } })
-        .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); });
-    }
-    function load() {
-      var mineRepo = repo;
-      list.textContent = "جارٍ التحميل…"; log.textContent = ""; path.textContent = "";
-      if (dashTrees[repo]) draw();
-      else get(repo + "/git/trees/main?recursive=1").then(function (j) {
-        dashTrees[mineRepo] = j.tree || []; if (repo === mineRepo) draw();
-      }).catch(function () { if (repo === mineRepo) list.textContent = "تعذّر تحميل الملفات، جرّب بعد قليل."; });
-      get(repo + "/commits?per_page=8").then(function (j) {
-        if (repo !== mineRepo) return;
-        log.textContent = "";
-        j.forEach(function (c) { row(log, String(c.commit.message).split("\n")[0], String(c.commit.author.date).slice(0, 10)); });
-      }).catch(function () { if (repo === mineRepo) log.textContent = "تعذّر"; });
-    }
-    load();
-  }
-  function renderDash(v) {
-    titleEl.textContent = "لوحة المراقبة";
-    if (!v.open) { dashLock(v); return; }
-    var root = el("div", "dsh"); viewEl.appendChild(root);
-    function add(parent, tag, cls, text) { var n = el(tag, cls, text); parent.appendChild(n); return n; }
-    var head = add(root, "div", "dshhead");
-    head.innerHTML = '<svg viewBox="0 0 320 110" aria-hidden="true"><g fill="#e0b04a"><rect x="62" y="38" width="10" height="72"/><rect x="248" y="38" width="10" height="72"/><rect x="58" y="36" width="18" height="6"/><rect x="244" y="36" width="18" height="6"/><path d="M62 36q1-14 5-18q4 4 5 18zM248 36q1-14 5-18q4 4 5 18z"/><path d="M125 82c-10-14-8-34 14-47c10-6 18-12 21-20c3 8 11 14 21 20c22 13 24 33 14 47z"/><rect x="120" y="82" width="80" height="6"/><rect x="100" y="88" width="120" height="22"/></g><rect x="159" y="1" width="2" height="15" fill="#e0b04a"/><path d="M159 2l-22 1 5 6-5 6 22-1z" fill="#c4121f"/></svg>';
-    add(head, "h2", null, "أدعية وزيارات");
-    add(head, "div", null, "خدمة لزوار أهل البيت (عليهم السلام)");
-    try { add(head, "small", null, new Date().toLocaleDateString("ar-IQ", { weekday: "long", year: "numeric", month: "long", day: "numeric" })); } catch (e) {}
-    var safe = add(root, "div", "dshsafe");
-    add(safe, "b", null, "🔒 قراءة فقط");
-    add(safe, "span", null, "تعرض المعلومات فقط، ولا توجد صلاحيات تعديل أو حذف.");
-    var stats = add(root, "div", "dshgrid");
-    function stat(cls, ic, label, val) {
-      var c = add(stats, "div", "dshstat " + cls); add(c, "i", null, ic);
-      var b = add(c, "b", null, val); add(c, "span", null, label); return b;
-    }
-    var vols = 0; BOOKS.forEach(function (b) { vols += (b.volumes || []).length; });
-    var voiced = Object.keys(ITEMS).filter(function (k) { return ITEMS[k].audio; }).length;
-    stat("p", "📖", "كتاب شيعي", String(BOOKS.length));
-    stat("g", "🎧", "دعاء وزيارة بالصوت", String(voiced));
-    var total = stat("u", "🗄", "إجمالي التخزين", "…"); total.dir = "ltr";
-    var when = stat("s", "🔄", "آخر تحديث", "…");
-
-    var chart = add(root, "div", "dshbox"); add(chart, "h3", null, "📊 توزيع التخزين");
-    var row = add(chart, "div", "dshrow"), ring = add(row, "div", "dshring"), hole = add(ring, "span", null, "…"); hole.dir = "ltr";
-    var legend = add(row, "div"), l1 = add(legend, "div", "dshl1", "● مستودع التطبيق"), l2 = add(legend, "div", "dshl2", "● مستودع المكتبة");
-
-    var cont = add(root, "div", "dshbox"); add(cont, "h3", null, "📁 المحتويات");
-    var folders = add(cont, "div", "dshfold");
-    function folder(label, val) { var f = add(folders, "div"); add(f, "i", null, "📁"); var b = add(f, "b", null, val); add(f, "span", null, label); return b; }
-    folder("كتاب", String(BOOKS.length));
-    folder("مجلد وجزء", String(vols));
-    var nahj = folder("صوت نهج البلاغة", "…");
-    var dl = folder("تنزيلات الإصدار", "…");
-
-    var prev = add(root, "div", "dshbox"); add(prev, "h3", null, "⭐ معاينة بعض الكتب");
-    var shelf = add(prev, "div", "dshshelf");
-    ["kafi_usul", "bihar", "nahj"].forEach(function (id) {
-      var bk = findBook(id); if (!bk) return;
-      var f = add(shelf, "figure"), img = add(f, "img"); img.alt = bk.title;
-      img.onerror = function () { img.style.visibility = "hidden"; };
-      coverSrc(img, id);
-      add(f, "figcaption", null, bk.title);
-      f.onclick = function () { go({ type: "book", id: id }); };
-    });
-
-    var info = add(root, "div", "dshbox"); add(info, "h3", null, "ℹ️ معلومات الإصدار");
-    function line(label) { var d = add(info, "div", "dshline"); add(d, "span", null, label); return add(d, "b", null, "…"); }
-    var rel = line("آخر إصدار منشور"), mine = line("إصدارك الحالي"), run = line("آخر بناء");
-    mine.textContent = String(parseInt(APP_BUILD, 10) || "—");
-    var rn = line("المستودع"); rn.textContent = "ghsanhsyn893-arch/duas-app"; rn.dir = "ltr";
-    dashRepo(add(root, "div", "dshbox"));
-    add(root, "div", "dshfoot", "اللَّهُمَّ عَجِّلْ لِوَلِيِّكَ الفَرَج");
-    add(root, "p", "dshnote", "تحتاج إنترنت. عدّاد التنزيلات يبدأ من الصفر مع كل إصدار جديد.");
-
-    var API = "https://api.github.com/repos/ghsanhsyn893-arch/";
-    function get(u, targets) {
-      return fetch(u, { cache: "no-cache", headers: { Accept: "application/vnd.github+json" } })
-        .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
-        .catch(function (e) { targets.forEach(function (t) { t.textContent = "تعذّر"; }); throw e; });
-    }
-    function none() {}
-    function gb(kb) { return "\u2066" + (kb / 1048576).toFixed(2) + " GB\u2069"; }
-    get(REL_API, [dl, rel, when]).then(function (j) {
-      var a = (j.assets || []).filter(function (x) { return x.name === "duas-app.apk"; })[0];
-      var m = /build:(\d+)/.exec(j.body || "");
-      dl.textContent = a ? String(a.download_count) : "—";
-      rel.textContent = m ? m[1] : "—";
-      when.textContent = String(j.published_at || "—").slice(0, 10);
-    }).catch(none);
-    get(API + "duas-app/actions/runs?per_page=20", [run]).then(function (j) {
-      var r = (j.workflow_runs || []).filter(function (x) { return x.name === "Build APK"; })[0];
-      run.textContent = !r ? "—" : r.status !== "completed" ? "⏳ جارٍ" : r.conclusion === "success" ? "✅ ناجح" : "❌ فشل";
-    }).catch(none);
-    get(API + "Shia-Library/contents/audio", [nahj]).then(function (j) { nahj.textContent = String(j.length); }).catch(none);
-    Promise.all([get(API + "duas-app", [total, hole]), get(API + "Shia-Library", [total, hole])]).then(function (r) {
-      var x = r[0].size, y = r[1].size, pc = Math.round(x * 1000 / (x + y)) / 10;
-      total.textContent = hole.textContent = gb(x + y);
-      ring.style.background = "conic-gradient(#3b9cff 0 " + pc + "%, #b15cf0 " + pc + "% 100%)";
-      l1.textContent = "● مستودع التطبيق " + gb(x) + " — " + pc + "%";
-      l2.textContent = "● مستودع المكتبة " + gb(y) + " — " + (Math.round((100 - pc) * 10) / 10) + "%";
-    }).catch(none);
   }
 
   /* ---------------- الإشعارات (أندرويد) ---------------- */
