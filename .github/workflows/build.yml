@@ -103,21 +103,32 @@ jobs:
           cat > notes.md <<'EOF'
           <div dir="rtl" align="center">
 
+          # 🕌 أدعية وزيارات
+          ### الأدعية والزيارات والمكتبة الشيعية في تطبيق واحد
+
+          <img src="https://raw.githubusercontent.com/ghsanhsyn893-arch/duas-app/main/tour.gif?v=__BUILD__" width="100%" alt="جولة في ميزات التطبيق">
+
           <a href="https://github.com/ghsanhsyn893-arch/duas-app/releases/download/latest-apk/duas-app.apk"><img src="https://raw.githubusercontent.com/ghsanhsyn893-arch/duas-app/main/dl-button.png?v=__BUILD__" width="100%" alt="تحميل التطبيق الآن"></a>
 
           **الإصدار __BUILD__ · الحجم __SIZE__ MB**
 
-          مجاني وبدون إعلانات · الملف من المصدر الأصلي للتطبيق
+          <table>
+          <tr><td align="center">🆓<br><b>مجاني</b></td><td align="center">🚫<br><b>بدون إعلانات</b></td><td align="center">🕋<br><b>مواقيت بدون إنترنت</b></td><td align="center">📚<br><b>مكتبة شيعية</b></td></tr>
+          </table>
 
-          <img src="https://raw.githubusercontent.com/ghsanhsyn893-arch/duas-app/main/tour.gif" width="360" alt="جولة في ميزات التطبيق">
+          ---
 
-          <img src="https://raw.githubusercontent.com/ghsanhsyn893-arch/duas-app/main/share-poster.jpg" width="100%" alt="تطبيق أدعية وزيارات: الأدعية والزيارات، المكتبة، نهج البلاغة، حياة الإمام علي، القرآن، اللطميات، مواقيت الصلاة، المسبحة والتقويم">
+          ## ✨ ميزات التطبيق
+
+          <img src="https://raw.githubusercontent.com/ghsanhsyn893-arch/duas-app/main/share-poster.jpg" width="100%" alt="الأدعية والزيارات، المكتبة، نهج البلاغة، حياة الإمام علي، القرآن، اللطميات، مواقيت الصلاة، المسبحة والتقويم">
+
+          ---
+
+          ## 📲 حمّل التطبيق
 
           <a href="https://github.com/ghsanhsyn893-arch/duas-app/releases/download/latest-apk/duas-app.apk"><img src="https://raw.githubusercontent.com/ghsanhsyn893-arch/duas-app/main/dl-button.png?v=__BUILD__" width="100%" alt="تحميل التطبيق الآن"></a>
 
-          **[⬇ اضغط هنا لتحميل التطبيق](https://github.com/ghsanhsyn893-arch/duas-app/releases/download/latest-apk/duas-app.apk)**
-
-          <sub>خدمةً لمحبّي أهل البيت (عليهم السلام) وابتغاءً لوجه الله تعالى<br>الإصدار __BUILD__</sub>
+          <sub>الملف من المصدر الأصلي للتطبيق<br>خدمةً لمحبّي أهل البيت (عليهم السلام) وابتغاءً لوجه الله تعالى</sub>
 
           </div>
 
