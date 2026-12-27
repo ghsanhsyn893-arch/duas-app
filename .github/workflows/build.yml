@@ -102,11 +102,13 @@ jobs:
           cat > notes.md <<'EOF'
           <div dir="rtl" align="center">
 
-          <a href="https://github.com/ghsanhsyn893-arch/duas-app/releases/download/latest-apk/duas-app.apk"><img src="https://img.shields.io/badge/%E2%AC%87_%D8%AA%D8%AD%D9%85%D9%8A%D9%84_%D8%A7%D9%84%D8%AA%D8%B7%D8%A8%D9%8A%D9%82-%D9%84%D9%84%D8%A3%D9%86%D8%AF%D8%B1%D9%88%D9%8A%D8%AF-0f3d2e?style=for-the-badge&labelColor=b8892e" height="56" alt="تحميل التطبيق للأندرويد"></a>
+          <a href="https://github.com/ghsanhsyn893-arch/duas-app/releases/download/latest-apk/duas-app.apk"><img src="https://raw.githubusercontent.com/ghsanhsyn893-arch/duas-app/main/dl-button.png?v=__BUILD__" width="100%" alt="تحميل التطبيق الآن"></a>
+
+          **الإصدار __BUILD__**
 
           <img src="https://raw.githubusercontent.com/ghsanhsyn893-arch/duas-app/main/share-poster.jpg" width="100%" alt="تطبيق أدعية وزيارات: الأدعية والزيارات، المكتبة، نهج البلاغة، حياة الإمام علي، القرآن، اللطميات، مواقيت الصلاة، المسبحة والتقويم">
 
-          <a href="https://github.com/ghsanhsyn893-arch/duas-app/releases/download/latest-apk/duas-app.apk"><img src="https://img.shields.io/badge/%E2%AC%87_%D8%AA%D8%AD%D9%85%D9%8A%D9%84_%D8%A7%D9%84%D8%AA%D8%B7%D8%A8%D9%8A%D9%82-%D9%84%D9%84%D8%A3%D9%86%D8%AF%D8%B1%D9%88%D9%8A%D8%AF-0f3d2e?style=for-the-badge&labelColor=b8892e" height="56" alt="تحميل التطبيق للأندرويد"></a>
+          <a href="https://github.com/ghsanhsyn893-arch/duas-app/releases/download/latest-apk/duas-app.apk"><img src="https://raw.githubusercontent.com/ghsanhsyn893-arch/duas-app/main/dl-button.png?v=__BUILD__" width="100%" alt="تحميل التطبيق الآن"></a>
 
           **[⬇ اضغط هنا لتحميل التطبيق](https://github.com/ghsanhsyn893-arch/duas-app/releases/download/latest-apk/duas-app.apk)**
 
