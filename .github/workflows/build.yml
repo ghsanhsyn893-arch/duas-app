@@ -99,12 +99,15 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           SHA=$(cut -d' ' -f1 duas-app.apk.sha256)
+          SIZE=$(awk -v b="$(stat -c%s duas-app.apk)" 'BEGIN{printf "%.1f", b/1000000}')
           cat > notes.md <<'EOF'
           <div dir="rtl" align="center">
 
           <a href="https://github.com/ghsanhsyn893-arch/duas-app/releases/download/latest-apk/duas-app.apk"><img src="https://raw.githubusercontent.com/ghsanhsyn893-arch/duas-app/main/dl-button.png?v=__BUILD__" width="100%" alt="تحميل التطبيق الآن"></a>
 
-          **الإصدار __BUILD__**
+          **الإصدار __BUILD__ · الحجم __SIZE__ MB**
+
+          مجاني وبدون إعلانات · الملف من المصدر الأصلي للتطبيق
 
           <img src="https://raw.githubusercontent.com/ghsanhsyn893-arch/duas-app/main/share-poster.jpg" width="100%" alt="تطبيق أدعية وزيارات: الأدعية والزيارات، المكتبة، نهج البلاغة، حياة الإمام علي، القرآن، اللطميات، مواقيت الصلاة، المسبحة والتقويم">
 
@@ -118,6 +121,6 @@ jobs:
 
           <!-- build:__BUILD__ sha256:__SHA__ -->
           EOF
-          sed -i "s/__BUILD__/${{ github.run_number }}/g; s/__SHA__/${SHA}/" notes.md
+          sed -i "s/__BUILD__/${{ github.run_number }}/g; s/__SHA__/${SHA}/; s/__SIZE__/${SIZE}/" notes.md
           gh release delete latest-apk --cleanup-tag -y || true
           gh release create latest-apk duas-app.apk duas-app.apk.sha256 --title "أدعية وزيارات — build ${{ github.run_number }}" --notes-file notes.md --latest
