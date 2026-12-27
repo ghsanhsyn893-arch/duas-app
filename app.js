@@ -2530,6 +2530,9 @@
     rb.style.margin = "8px 12px";
     rb.onclick = function () { checkUpdate(true); };
     viewEl.appendChild(rb);
+    var nb = el("p", "note", "الكتب معروضة كما ألّفها أصحابها، ووجود الرواية فيها لا يعني صحتها. ارجع إلى أهل العلم في العقيدة والأحكام.");
+    nb.style.cssText = "margin:4px 12px 10px;padding:10px 12px;border:1px solid var(--muted);border-radius:12px";
+    viewEl.appendChild(nb);
     var list = el("div", "list");
     var pins = getPins().filter(function (id) { return findBook(id); });
     var ordered = pins.map(findBook).concat(BOOKS.filter(function (b) { return pins.indexOf(b.id) === -1; }));
