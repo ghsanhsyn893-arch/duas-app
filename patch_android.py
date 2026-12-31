@@ -164,9 +164,9 @@ for _c in ("covers/quran.jpg", "quran.jpg", "../covers/quran.jpg"):
         break
 
 # تشغيل الصوت أثناء إطفاء الشاشة + خدمة مقدّمة لمشغّل الوسائط
-java_dir = "android/app/src/main/java/com/duas/app"
+java_dir = "android/app/src/main/java/io/github/ghsanhsyn893/duas"
 os.makedirs(java_dir, exist_ok=True)
-MAIN = r"""package com.duas.app;
+MAIN = r"""package io.github.ghsanhsyn893.duas;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -181,7 +181,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     private PowerManager.WakeLock wl;
     private boolean hold = false;
-    static final String ACT = "com.duas.app.MEDIA";
+    static final String ACT = "io.github.ghsanhsyn893.duas.MEDIA";
 
     // الجسر لا يعمل إلا داخل أصل التطبيق المحلي (https://localhost) وليس من أي صفحة خارجية
     private boolean isTrustedAppOrigin() {
@@ -285,7 +285,7 @@ public class MainActivity extends BridgeActivity {
     }
 }
 """
-SVC = r"""package com.duas.app;
+SVC = r"""package io.github.ghsanhsyn893.duas;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
