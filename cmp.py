@@ -33,7 +33,7 @@ for bid, idxs in PAGES.items():
             f(g).save("t.png")
             for mn, args in MODELS.items():
                 t = time.time()
-                r = subprocess.run(["tesseract", "t.png", "-", *args, "tsv"], capture_output=True, text=True).stdout
+                r = subprocess.run(["tesseract", "t.png", "-", *args, "-c", "tessedit_create_tsv=1"], capture_output=True, text=True).stdout
                 ws = [x.split("\t") for x in r.split("\n")[1:]]
                 ws = [x for x in ws if len(x) > 11 and x[0] == "5" and x[11].strip()]
                 text = " ".join(x[11] for x in ws)
