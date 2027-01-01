@@ -1093,3 +1093,21 @@ button{touch-action:manipulation}
   .icon{min-width:44px;min-height:44px}
 }
 input[type=range]{min-height:32px;accent-color:var(--brand-2)}
+
+/* عند وجود صورة خلفية: بطاقات البحث تبقى مقروءة فوق الصورة */
+html[data-bg="1"] .askhon,html[data-bg="1"] .askfn,html[data-bg="1"] .askcount,html[data-bg="1"] .asknote{background:color-mix(in srgb,var(--card) 94%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:var(--ink)}
+html[data-bg="1"] .askhon{border-style:solid}
+html[data-bg="1"] .askhon p{color:var(--ink)}
+html[data-bg="1"] .askcount,html[data-bg="1"] .asknote,html[data-bg="1"] .askfn{display:block;padding:6px 12px;border-radius:12px}
+html[data-bg="1"] .askfn{display:flex}
+html[data-bg="1"] .askc,html[data-bg="1"] .asks-c{background:color-mix(in srgb,var(--card) 96%,transparent)}
+html[data-bg="1"] .askbox>.sec,html[data-bg="1"] .askft>.sec{display:inline-block;padding:4px 14px;border-radius:999px;background:color-mix(in srgb,var(--card) 94%,transparent);color:var(--ink)}
+html[data-bg="1"] .askrow .chip{background:color-mix(in srgb,var(--card) 95%,transparent)}
+html[data-bg="1"] .askrow .chip.on{background:var(--brand-2)}
+
+/* شريط تمرير بلون التطبيق (يشتغل حتى بالمتصفحات القديمة) */
+input[type=range]{-webkit-appearance:none;appearance:none;height:28px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:color-mix(in srgb,var(--brand-2) 28%,transparent)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--brand-2);border:3px solid var(--card);box-shadow:0 1px 4px rgba(0,0,0,.35)}
+input[type=range]::-moz-range-track{height:6px;border-radius:999px;background:color-mix(in srgb,var(--brand-2) 28%,transparent)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--brand-2);border:3px solid var(--card)}
