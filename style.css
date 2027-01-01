@@ -1074,3 +1074,10 @@ button{touch-action:manipulation}
 .askwant{margin:8px 0;padding:12px 14px;border:1.5px solid var(--gold);border-radius:14px;background:var(--card);line-height:1.8}
 .askwant-t{font-weight:700}
 .row.askvol{border:2px solid var(--gold)}
+.askft{margin-top:14px}
+.askbook{cursor:default}
+.askbook:active{filter:none}
+.askpg{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.askpg .chip{font-size:14px;padding:6px 12px}
+.askbook .askweak{color:#a86a12}
+.askmorep{display:block;margin-top:8px}

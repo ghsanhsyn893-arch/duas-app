@@ -585,6 +585,161 @@
     return changed ? out.join(" ") : "";
   }
 
+  function ftShard(k, n) {
+    var h = 2166136261, i;
+    for (i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = (h + (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24)) >>> 0; }
+    return h % n;
+  }
+  /* ftindex-end */
+
+  // ----- البحث داخل صفحات الكتب المصوّرة (فهرس كلمات من قراءة آلية، يُنزّل منه الجزء المطلوب فقط) -----
+  var FT_BASE = REMOTE_URL.replace(/\/main\/[^\/]*$/, "/search-index/");
+  var ftMetaP = null, ftMem = {};
+  function ftGet(path, key) {
+    function stored() { return idbDo("readonly", function (s) { return s.get(key); }).then(function (x) { return x || null; }, function () { return null; }); }
+    function net() {
+      var ctrl = window.AbortController ? new AbortController() : null;
+      var t = setTimeout(function () { if (ctrl) ctrl.abort(); }, 30000);
+      return fetch(FT_BASE + path, ctrl ? { signal: ctrl.signal, cache: "no-cache" } : { cache: "no-cache" }).then(function (r) {
+        if (!r.ok) throw new Error("http " + r.status);
+        return r.json();
+      }).then(function (j) { clearTimeout(t); return j; }, function (e) { clearTimeout(t); throw e; });
+    }
+    function keep(j) { idbDo("readwrite", function (s) { s.put(j, key); }).then(null, function () {}); return j; }
+    return { stored: stored, net: net, keep: keep };
+  }
+  function ftMeta() {
+    if (ftMetaP) return ftMetaP;
+    var g = ftGet("meta.json", "ft:meta");
+    ftMetaP = g.net().then(function (m) {
+      if (!m || !m.vols || !m.n) throw new Error("meta");
+      return g.keep(m);
+    }).catch(function (e) {
+      return g.stored().then(function (m) { if (m) return m; throw e; });
+    });
+    ftMetaP.catch(function () { ftMetaP = null; });
+    return ftMetaP;
+  }
+  function ftLoad(m, n) {
+    var key = "ft:" + m.built + ":" + m.pages + ":" + n;
+    if (ftMem[key]) return Promise.resolve(ftMem[key]);
+    var g = ftGet("s/" + n + ".json", key);
+    return g.stored().then(function (j) { return j || g.net().then(g.keep); }).then(function (j) { ftMem[key] = j; return j; });
+  }
+  // صفحات تحتوي كل الكلمات (أو إحدى صيغها). ترجع {books:[{id,pages:[{vol,i}]}], total}
+  function ftSearch(words, useSyn, filt) {
+    return ftMeta().then(function (m) {
+      var common = {}; m.common.forEach(function (w) { common["$" + w] = 1; });
+      var groups = [];
+      words.forEach(function (w) {
+        if (w.length < 2 || /[0-9]/.test(w)) return; // الأرقام غير مفهرسة
+        // مفاتيح الفهرس هي الصيغة المجرّدة فقط، فلا داعي لتنزيل غيرها
+        var keys = Object.keys(askWant(w, useSyn)).filter(function (k) { var f = askForms(k); return f[f.length - 1] === k; });
+        if (keys.some(function (k) { return common["$" + k]; })) return; // كلمة شائعة جداً لا تميّز صفحة
+        groups.push(keys);
+      });
+      if (!groups.length) return { books: [], total: 0, common: true, meta: m };
+      return Promise.all(groups.map(function (keys) {
+        return Promise.all(keys.map(function (k) {
+          return ftLoad(m, ftShard(k, m.n)).then(function (sh) {
+            var s = sh["$" + k], out = [], prev = 0;
+            if (typeof s === "string") s.split(".").forEach(function (d) { prev += parseInt(d, 36); out.push(prev); });
+            return out;
+          });
+        })).then(function (lists) {
+          var set = {};
+          lists.forEach(function (l) { l.forEach(function (g) { set[g] = 1; }); });
+          return set;
+        });
+      })).then(function (sets) {
+        var hits = Object.keys(sets[0]).map(Number).filter(function (g) {
+          return sets.every(function (s) { return s[g]; });
+        }).sort(function (a, b) { return a - b; });
+        var books = [], byId = {}, vi = 0, start = 0, total = 0;
+        hits.forEach(function (g) {
+          while (vi < m.vols.length && g >= start + m.vols[vi][2]) { start += m.vols[vi][2]; vi++; }
+          if (vi >= m.vols.length) return;
+          var bk = findBook(m.vols[vi][0]);
+          if (!bk) return;
+          if (filt.book && bk.id !== filt.book) return;
+          if (filt.author && bk.author !== filt.author) return;
+          if (filt.cat && askCatName(bk) !== filt.cat) return;
+          var vol = bk.volumes.filter(function (x) { return x.id === m.vols[vi][1]; })[0];
+          if (!vol || g - start >= vol.pages) return;
+          if (!byId["$" + bk.id]) { byId["$" + bk.id] = { book: bk, pages: [], weak: m.weak.indexOf(bk.id) >= 0 }; books.push(byId["$" + bk.id]); }
+          byId["$" + bk.id].pages.push({ vol: vol, i: g - start });
+          total++;
+        });
+        books.sort(function (a, b) { return b.pages.length - a.pages.length; });
+        return { books: books, total: total, meta: m };
+      });
+    });
+  }
+
+  function ftDraw(box, st, words, done) {
+    var wrap = el("div", "askft");
+    box.appendChild(wrap);
+    wrap.appendChild(el("div", "sec", "📖 داخل صفحات الكتب"));
+    if (st.exact) { wrap.appendChild(el("p", "note asknote", "«العبارة كاملة» تشتغل على العناوين والنصوص المكتوبة فقط. ألغها حتى تبحث داخل صفحات الكتب.")); if (done) done(); return; }
+    var msg = el("div", "askcount", "جاري البحث داخل الصفحات…");
+    wrap.appendChild(msg);
+    ftSearch(words, st.syn, st).then(function (res) {
+      if (!wrap.isConnected) return; // تغيّر البحث
+      if (res.common) { msg.textContent = "الكلمة شائعة جداً بالكتب؛ أضف كلمة ثانية حتى يبحث داخل الصفحات."; return; }
+      msg.textContent = res.total ? res.total + " صفحة في " + res.books.length + " كتاب — صفحات فيها " + (words.length > 1 ? "كل الكلمات" : "الكلمة") : "ما لقينا صفحة بهاي الكلمات. القراءة الآلية قد تفوّت مواضع.";
+      wrap.appendChild(el("p", "note asknote", "النص مقروء آلياً من صور الصفحات، فقد يفوته موضع أو يطلّع صفحة غلط. المرجع هو صورة الصفحة نفسها. القرآن الكريم غير مشمول هنا."));
+      var shown = st.ftn || 10;
+      var list = el("div", "list");
+      wrap.appendChild(list);
+      function card(g) {
+        var c = el("div", "askc askbook");
+        var h = el("span", "askc-h");
+        h.appendChild(el("span", "askb in", "داخل الصفحات"));
+        h.appendChild(el("span", "askt", g.pages.length + " صفحة"));
+        c.appendChild(h);
+        c.appendChild(el("span", "askc-t", g.book.title));
+        if (g.weak) c.appendChild(el("span", "askc-m askweak", "⚠ صور هذا الكتاب تُقرأ بصعوبة، فالنتائج فيه ناقصة."));
+        var pr = el("div", "askpg");
+        var open = st.ftOpen && st.ftOpen[g.book.id];
+        var max = open ? Math.min(g.pages.length, open) : 8;
+        g.pages.slice(0, max).forEach(function (p) {
+          var pg = i2p(p.vol, p.i);
+          var b = el("button", "chip", (g.book.volumes.length > 1 ? p.vol.title + " · " : "") + "ص " + pg);
+          b.onclick = function () {
+            askRemember(st.q);
+            askOpen({ r: { type: "book", kind: "toc", book: g.book, vol: p.vol, page: pg, title: "«" + st.q.trim() + "»" } }, p.i);
+          };
+          pr.appendChild(b);
+        });
+        c.appendChild(pr);
+        if (g.pages.length > max) {
+          var mb = el("button", "chip askmorep", "صفحات أكثر (" + (g.pages.length - max) + ")");
+          mb.onclick = function () {
+            if (!st.ftOpen) st.ftOpen = {};
+            st.ftOpen[g.book.id] = max + 40;
+            list.replaceChild(card(g), c);
+          };
+          c.appendChild(mb);
+        }
+        return c;
+      }
+      res.books.slice(0, shown).forEach(function (g) { list.appendChild(card(g)); });
+      if (res.books.length > shown) {
+        var more = el("button", "chip askmore", "كتب أكثر (" + (res.books.length - shown) + ")");
+        more.onclick = function () { var y = window.pageYOffset; st.ftn = shown + 20; wrap.parentNode.removeChild(wrap); ftDraw(box, st, words, function () { window.scrollTo(0, y); }); };
+        wrap.appendChild(more);
+      }
+      if (done) done();
+    }).catch(function () {
+      if (!wrap.isConnected) return;
+      msg.textContent = "البحث داخل الصفحات يحتاج إنترنت أول مرة لكل كلمة. نتائج العناوين والنصوص تشتغل بدون نت.";
+      var again = el("button", "chip", "إعادة المحاولة");
+      again.onclick = function () { wrap.parentNode.removeChild(wrap); ftDraw(box, st, words); };
+      wrap.appendChild(again);
+      if (done) done();
+    });
+  }
+
   function askHist() { var a = elJ("askHist", []); return Array.isArray(a) ? a.filter(function (x) { return typeof x === "string"; }) : []; }
   function askRemember(q) {
     q = (q || "").trim().slice(0, 80);
@@ -593,14 +748,14 @@
     a.unshift(q);
     elJS("askHist", a.slice(0, 8));
   }
-  function askOpen(x) {
+  function askOpen(x, at) {
     var r = x.r;
     if (r.type !== "book") { go({ type: "item", key: r.key }); return; }
     var b = r.book;
     if (r.kind === "bname") { openBook(b.id); return; }
     bookNotice(b);
     if (r.kind === "chap") { go({ type: "book", id: b.id, jump: r.ch }); return; }
-    var vol = r.vol, pg = Math.max(0, Math.min(vol.pages - 1, p2i(vol, r.page)));
+    var vol = r.vol, pg = Math.max(0, Math.min(vol.pages - 1, at !== undefined ? at : p2i(vol, r.page)));
     var from = stack[stack.length - 1];
     isDown(b, vol).then(function (ok) {
       if (stack[stack.length - 1] !== from) return; // غيّر المستخدم الصفحة أثناء الفحص
@@ -650,7 +805,7 @@
     viewEl.appendChild(box);
     var timer = null;
 
-    function setQ(q) { st.q = q; st.sense = ""; st.limit = 30; input.value = q; draw(); window.scrollTo(0, 0); }
+    function setQ(q) { st.q = q; st.sense = ""; st.limit = 30; st.ftn = 0; st.ftOpen = null; input.value = q; draw(); window.scrollTo(0, 0); }
     function chip(label, on, fn) { var c = el("button", "chip" + (on ? " on" : ""), label); c.onclick = fn; return c; }
     function row(chips) { var w = el("div", "askrow"); chips.forEach(function (c) { w.appendChild(c); }); return w; }
     function filtered() { return st.exact || !st.syn || st.book || st.author || st.cat; }
@@ -685,7 +840,7 @@
         (rest ? "، و" + (rest === 1 && idx.withText === 1 ? "كتاب واحد بلا فهرس صفحات وينبحث بنصّه" : rest + " بلا فهرس صفحات") : "") + ".";
       var hn = el("div", "askhon");
       hn.appendChild(el("p", null, note));
-      hn.appendChild(el("p", null, "البحث بالكتب المصوّرة في عناوين الفهارس فقط، مو بكل كلمة داخل الصفحات. وبالأدعية والزيارات والأحاديث داخل النص."));
+      hn.appendChild(el("p", null, "البحث يشمل عناوين الفهارس، ونصوص الأدعية والزيارات والأحاديث، وداخل صفحات الكتب المصوّرة بقراءة آلية قد تفوّت مواضع (عدا القرآن الكريم). بحث الصفحات يحتاج إنترنت أول مرة لكل كلمة."));
       hn.appendChild(el("p", null, "ما يؤلّف جواباً ولا يفتي، ويفتحلك المصدر نفسه. ووجود الرواية بالكتاب لا يعني صحتها."));
       box.appendChild(hn);
     }
@@ -713,11 +868,12 @@
         box.appendChild(el("p", "note asknote", "الفرز تقريبي حسب كلمات العنوان، وبعض العناوين تطلع بس تحت «كل المعاني»."));
       }
       if (!res.list.length) {
-        box.appendChild(el("div", "empty", "ما لقينا نتيجة بعناوين الفهارس ولا بنصوص الأدعية والأحاديث" + (filtered() || st.type !== "all" || st.sense ? " ضمن هاي التصفية" : "") + ". هذا ما يعني أن الموضوع غير مذكور داخل صفحات الكتب."));
+        box.appendChild(el("div", "empty", "ما لقينا نتيجة بعناوين الفهارس ولا بنصوص الأدعية والأحاديث" + (filtered() || st.type !== "all" || st.sense ? " ضمن هاي التصفية" : "") + "."));
         var sg = askSuggest(st.q), probe = {}, k;
         for (k in st) probe[k] = st[k];
         probe.q = sg;
         if (sg && askSearch(probe).list.length) box.appendChild(row([chip("هل تقصد: " + sg + "؟", false, function () { setQ(sg); })]));
+        pagesPart(res.words);
         return;
       }
       var said = res.words.join(" "), typed = askTok(st.q).join(" ");
@@ -730,6 +886,17 @@
         more.onclick = function () { st.limit += 30; var y = window.pageYOffset; draw(); window.scrollTo(0, y); };
         box.appendChild(more);
       }
+      pagesPart(res.words);
+    }
+    function pagesPart(words) {
+      if ((st.type !== "all" && st.type !== "book") || st.sense) { restoreY(); return; }
+      ftDraw(box, st, words, restoreY);
+    }
+    var wantY = v.y || 0;
+    function restoreY() {
+      if (!wantY) return;
+      var y = wantY; wantY = 0;
+      setTimeout(function () { if (stack[stack.length - 1] === v) window.scrollTo(0, y); }, 0);
     }
 
     function filterSheet() {
@@ -776,7 +943,7 @@
 
     fb.onclick = filterSheet;
     input.addEventListener("input", function () {
-      st.q = input.value; st.sense = ""; st.limit = 30;
+      st.q = input.value; st.sense = ""; st.limit = 30; st.ftn = 0; st.ftOpen = null;
       clearTimeout(timer);
       timer = setTimeout(function () { if (stack[stack.length - 1] === v) draw(); }, 220);
     });
@@ -785,7 +952,7 @@
       clearTimeout(timer); st.q = input.value; askRemember(st.q); draw(); input.blur();
     });
     draw();
-    if (v.y) { var yy = v.y; setTimeout(function () { if (stack[stack.length - 1] === v) window.scrollTo(0, yy); }, 0); }
+    if (!st.q.trim()) restoreY();
   }
 
   /* ---------------- التنقل ---------------- */
