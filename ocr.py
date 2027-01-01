@@ -36,6 +36,23 @@ def shards(n):
         load[i] += v[4]
     return bins
 
+def enhance(g):
+    """للصفحات المشكّلة والضعيفة: تكبير ثم أبيض وأسود بعتبة أوتسو."""
+    u = g.resize((int(g.width * 2.5), int(g.height * 2.5)), 3)
+    h = u.histogram()
+    total, s_all = sum(h), sum(i * n for i, n in enumerate(h))
+    w = s = 0
+    best, cut = -1, 127
+    for i in range(256):
+        w += h[i]
+        s += i * h[i]
+        if w == 0 or w == total:
+            continue
+        v = w * (total - w) * (s / w - (s_all - s) / (total - w)) ** 2
+        if v > best:
+            best, cut = v, i
+    return u.point(lambda p: 255 if p > cut else 0)
+
 def page(path):
     r = subprocess.run(["tesseract", path, "-", "-l", "ara", "--psm", "3", "tsv"], capture_output=True, timeout=600)
     if r.returncode != 0:
@@ -70,7 +87,8 @@ def run(idx, n):
                     off = 0
                     for size in p["sizes"]:
                         path = os.path.join(tmp, "%05d.png" % len(files))
-                        Image.open(io.BytesIO(raw[off:off + size])).convert("L").save(path)
+                        g = Image.open(io.BytesIO(raw[off:off + size])).convert("L")
+                        (enhance(g) if os.path.exists("enhance") else g).save(path)
                         files.append(path)
                         off += size
                 if len(files) != pages:
@@ -79,14 +97,14 @@ def run(idx, n):
                     res = list(ex.map(page, files))
             bad = [i for i, r in enumerate(res) if r[0] is None]
             data = {"book": bid, "vol": vid, "pages": [r[0] or "" for r in res], "conf": [r[1] for r in res], "failed": bad}
-            with gzip.open("out/%s__%s.json.gz" % (bid, vid), "wt", encoding="utf-8") as f:
+            with gzip.open("out/%s__%s%s.json.gz" % (bid, vid, ".x" if os.path.exists("enhance") else ""), "wt", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
             good = [r[1] for r in res if r[1] > 0]
             print(bid, vid, pages, "صفحة", "ثقة", round(sum(good) / len(good), 1) if good else 0, "فشل", len(bad), int(time.time() - t), "ث", flush=True)
         except Exception as e:
             print("خطأ", bid, vid, e, flush=True)
             failed.append(bid + "__" + vid)
-    json.dump(failed, open("out/failed_%d.json" % idx, "w"))
+    json.dump(failed, open("out/failed_%s%d.json" % ("x" if os.path.exists("enhance") else "", idx), "w"))
 
 if __name__ == "__main__":
     if sys.argv[1] == "plan":
