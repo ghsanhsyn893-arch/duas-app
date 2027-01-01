@@ -203,7 +203,7 @@
 
   function norm(s) {
     return (s || "")
-      .replace(/[\u064B-\u0670\u06D6-\u06ED\u0640\u200C-\u200F]/g, "")
+      .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u200C-\u200F]/g, "")
       .replace(/[\u0623\u0625\u0622\u0671]/g, "\u0627")
       .replace(/\u0649/g, "\u064A").replace(/\u06CC/g, "\u064A")
       .replace(/\u0629/g, "\u0647")
@@ -416,12 +416,386 @@
     } catch (e) { copyText(text); }
   }
 
+  /* ---------------- اسأل مكتبتي ---------------- */
+  // يبحث فقط في ما داخل التطبيق: عناوين فهارس الكتب، ونصوص الأدعية والأحاديث. لا يؤلّف أي جواب.
+  function askTok(s) { return norm(s).split(/[^\u0621-\u064a\u067e\u0686\u0698\u06af0-9a-z]+/).filter(Boolean); }
+  // صيغ الكلمة بعد نزع «ال» وما يلتصق بها، والواو والفاء
+  // كلمات يغيّر نزعُ الواو أو «ال» معناها
+  var ASK_KEEP = /^(والد|والده|والدي|والدين|والديه|والديك|والديهما|والدته|والدتك|والدان|والدهم|اللهم|الي|اليك|اليه|الهي|الذي|التي)$/;
+  // كلمات أول حرف فيها (و/ف) من أصلها، فلا يُنزع: «وجود» ليست «جود» و«فقير» ليست «قير»
+  var ASK_ROOT = /^(وجود|وجوده|وجوب|وجوبه|وجوبها|وجه|وجهه|وجده|وصول|وصي|وصيه|وصيته|وصايا|وصف|وصفه|وصفته|وصفات|وفاه|وفاته|وقت|وقوع|وقار|وقاص|وقف|ولد|ولده|ولدي|ولاده|ولادتها|ولايه|ولاه|ولي|وليمه|وداع|ودود|وديعه|وسط|وسطه|وسعه|وسعت|وسيله|وسواس|وضع|وضوي|وطن|وعد|وعده|وعظ|وعظه|ورع|ورود|ورقه|وحده|وحي|وزن|وكيل|وكاله|واحد|وارث|واصل|فقير|فقه|فقر|فقره|فضل|فضله|فضلها|فضايل|فضايله|فضايلها|فضاله|فضيله|فعل|فعله|فعلي|فكر|فكره|فرج|فرجا|فرض|فرضا|فرق|فطر|فجر|فخر|فخره|فراس|فراسه|فنون|فلان|فتور|فتن|فتنه|فتح|فتحت|فتاوي|فدك|فوايد|فصاحته)$/;
+  function askForms(t) {
+    if (ASK_KEEP.test(t)) return [t];
+    if (/^[\u0648\u0641]?(\u0627\u0644\u0644\u0647|\u0628\u0627\u0644\u0644\u0647|\u062a\u0627\u0644\u0644\u0647|\u0644\u0644\u0647)$/.test(t)) return t === "\u0627\u0644\u0644\u0647" ? [t] : [t, "\u0627\u0644\u0644\u0647"];
+    var out = [t], m = /^[\u0648\u0641]?(?:\u0628\u0627\u0644|\u0643\u0627\u0644|\u0644\u0644|\u0627\u0644)(.{2,})$/.exec(t);
+    if (m) out.push(m[1]);
+    else if (t.length >= 4 && !ASK_ROOT.test(t) && (t.charAt(0) === "\u0648" || t.charAt(0) === "\u0641")) out.push(t.slice(1));
+    return out;
+  }
+  var ASK_SYN = [["جار", "جيران"], ["رحم", "ارحام"], ["والدين", "والد", "والده", "ابوين"], ["توبه", "تايبين", "استغفار"], ["صبر", "صابرين", "صابر"], ["زياره", "زيارات", "مزار"], ["دعا", "ادعيه"], ["حسد", "حاسد"], ["رزق", "ارزاق"], ["غضب", "غيظ"]];
+  // كلمة البحث -> كل صيغها، مع درجة: 2 مطابقة، 1 كلمة قريبة
+  function askWant(word, useSyn) {
+    var want = {}, forms = askForms(word);
+    forms.forEach(function (f) { want[f] = 2; });
+    if (useSyn) ASK_SYN.forEach(function (g) {
+      var ng = g.map(function (x) { return norm(x); });
+      if (!forms.some(function (f) { return ng.indexOf(f) >= 0; })) return;
+      ng.forEach(function (x) { if (!want[x]) want[x] = 1; });
+    });
+    return want;
+  }
+  function askHit(tokForms, want) {
+    var best = 0;
+    for (var i = 0; i < tokForms.length; i++) {
+      var fs = tokForms[i];
+      for (var j = 0; j < fs.length; j++) if (want[fs[j]] > best) { best = want[fs[j]]; if (best === 2) return 2; }
+    }
+    return best;
+  }
+  var askIdx = null, askIdxFor = null;
+  function askPrep(s) { var t = askTok(s); return { t: t, f: t.map(askForms) }; }
+  function askCatName(b) { return b.cat || "بدون تصنيف"; }
+  function askIndex() {
+    if (askIdx && askIdxFor === DATA) return askIdx;
+    var recs = [], nToc = 0, nWithToc = 0, nText = 0, nHad = 0, nDua = 0;
+    var hadith = {};
+    CATS.forEach(function (c) { if (c.id === "c7") c.keys.forEach(function (k) { hadith[k] = 1; }); });
+    Object.keys(ITEMS).forEach(function (k) {
+      var it = ITEMS[k], isH = !!hadith[k];
+      if (isH) nHad++; else nDua++;
+      recs.push({ type: isH ? "hadith" : "dua", key: k, title: it.title, h: askPrep(it.title), body: askPrep(it.text) });
+    });
+    BOOKS.forEach(function (b) {
+      var had = false;
+      recs.push({ type: "book", kind: "bname", book: b, title: b.title, h: askPrep(b.title), body: askPrep(b.author || "") });
+      (b.volumes || []).forEach(function (vol) {
+        (vol.toc || []).forEach(function (e) {
+          had = true; nToc++;
+          recs.push({ type: "book", kind: "toc", book: b, vol: vol, page: e.p, title: e.t, h: askPrep(e.t) });
+        });
+      });
+      (b.chapters || []).forEach(function (c, i) {
+        recs.push({ type: "book", kind: "chap", book: b, ch: i, title: c.title, h: askPrep(c.title), body: askPrep(c.text) });
+      });
+      if (had) nWithToc++; else if (b.chapters && b.chapters.length) nText++;
+    });
+    askIdx = { recs: recs, books: BOOKS.length, withToc: nWithToc, withText: nText, toc: nToc, hadith: nHad, dua: nDua };
+    askIdxFor = DATA;
+    return askIdx;
+  }
+  // كلمات السؤال التي لا تدخل بالبحث («شنو فضل الصبر» -> «فضل الصبر»)
+  var ASK_STOP = /^(ما|هو|هي|هل|شنو|شلون|كيف|ماذا|ليش|لماذا|اريد|عن|في|من)$/;
+  function askWords(q, exact) {
+    var all = askTok(q);
+    if (exact) return all;
+    var keep = all.filter(function (w) { return !ASK_STOP.test(w); });
+    return keep.length ? keep : all;
+  }
+  // درجة سجل واحد لعبارة البحث. ترجع null إذا ما طابق
+  function askScore(r, words, wants, exact) {
+    var i, j, h = r.h, n = words.length;
+    if (exact) {
+      var seq = function (p) {
+        for (var a = 0; a + n <= p.t.length; a++) {
+          for (j = 0; j < n; j++) if (askHit([p.f[a + j]], wants[j]) !== 2) break;
+          if (j === n) return a;
+        }
+        return -1;
+      };
+      var at = seq(h);
+      if (at === 0 && h.t.length === n) return { s: 100, where: "title" };
+      if (at === 0) return { s: 80, where: "title" };
+      if (at > 0) return { s: 60, where: "title" };
+      if (r.body && seq(r.body) >= 0) return { s: 20, where: r.kind === "bname" ? "author" : "text" };
+      return null;
+    }
+    var worst = 2, inText = false;
+    for (i = 0; i < n; i++) {
+      var g = askHit(h.f, wants[i]);
+      if (!g && r.body) { g = askHit(r.body.f, wants[i]); if (g) inText = true; }
+      if (!g) return null;
+      if (g < worst) worst = g;
+    }
+    if (inText) return { s: worst === 2 ? 20 : 15, where: r.kind === "bname" ? "author" : "text" };
+    if (worst < 2) return { s: 25, where: "title" };
+    var start = h.t.length >= n;
+    for (i = 0; start && i < n; i++) if (askHit([h.f[i]], wants[i]) !== 2) start = false;
+    if (start) return { s: h.t.length === n ? 100 : 80, where: "title" };
+    return { s: 60, where: "title" };
+  }
+  // فرز معاني «الغيبة» تقريبياً من كلمات العنوان
+  var ASK_G_PPL = /(^| )(و?ال)?(ناس|نميمه|سماع|علاج)( |$)/;
+  var ASK_G_IMAM = /(^| )[وفبل]?(ال)?(امام|حجه|قايم|مهدي|صغري|كبري|وقوع|زمن|زمان|حال|منتظر)(ه|ين|ته)?( |$)/;
+  function askSense(title) {
+    var n = askTok(title).join(" ");
+    if (ASK_G_PPL.test(n)) return "ppl";
+    if (ASK_G_IMAM.test(n)) return "imam";
+    return "";
+  }
+  function askIsGhiba(words) { return words.length === 1 && askForms(words[0]).indexOf("غيبه") >= 0; }
+  // st: {q,type,exact,syn,book,author,cat,sense}
+  function askSearch(st) {
+    var words = askWords(st.q || "", st.exact);
+    if (!words.length || words.join("").length < 2) return { words: [], list: [], sense: false };
+    var wants = words.map(function (w) { return askWant(w, st.syn && !st.exact); });
+    var idx = askIndex(), out = [], ghiba = askIsGhiba(words);
+    idx.recs.forEach(function (r, order) {
+      if (st.type && st.type !== "all" && r.type !== st.type) return;
+      if ((st.book || st.author || st.cat) && r.type !== "book") return;
+      if (st.book && r.book.id !== st.book) return;
+      if (st.author && r.book.author !== st.author) return;
+      if (st.cat && askCatName(r.book) !== st.cat) return;
+      var m = askScore(r, words, wants, st.exact);
+      if (!m) return;
+      if (ghiba && st.sense && askSense(r.title) !== st.sense) return;
+      out.push({ r: r, s: m.s, where: m.where, o: order });
+    });
+    out.sort(function (a, b) { return b.s - a.s || a.o - b.o; });
+    return { words: words, list: out, sense: ghiba };
+  }
+  // «هل تقصد»: أقرب كلمة موجودة فعلاً في العناوين
+  function askDist(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    var prev = [], cur, i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      cur = [i];
+      for (j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  function askSuggest(q) {
+    var words = askTok(q);
+    if (!words.length) return "";
+    var voc = {};
+    askIndex().recs.forEach(function (r) { r.h.f.forEach(function (fs) { var f = fs[fs.length - 1]; if (f.length >= 3) voc[f] = (voc[f] || 0) + 1; }); });
+    var changed = false, out = words.map(function (w) {
+      var forms = askForms(w), base = forms[forms.length - 1];
+      if (voc[base] || base.length < 3) return w;
+      var max = base.length >= 6 ? 2 : 1, best = "", bd = max + 1, bn = 0;
+      Object.keys(voc).forEach(function (v) {
+        var d = askDist(base, v, max);
+        if (d < bd || (d === bd && voc[v] > bn)) { bd = d; best = v; bn = voc[v]; }
+      });
+      if (!best || bd > max) return w;
+      changed = true;
+      return w.slice(0, w.length - base.length) + best;
+    });
+    return changed ? out.join(" ") : "";
+  }
+
+  function askHist() { var a = elJ("askHist", []); return Array.isArray(a) ? a.filter(function (x) { return typeof x === "string"; }) : []; }
+  function askRemember(q) {
+    q = (q || "").trim().slice(0, 80);
+    if (askTok(q).join("").length < 2) return;
+    var a = askHist().filter(function (x) { return x !== q; });
+    a.unshift(q);
+    elJS("askHist", a.slice(0, 8));
+  }
+  function askOpen(x) {
+    var r = x.r;
+    if (r.type !== "book") { go({ type: "item", key: r.key }); return; }
+    var b = r.book;
+    if (r.kind === "bname") { openBook(b.id); return; }
+    bookNotice(b);
+    if (r.kind === "chap") { go({ type: "book", id: b.id, jump: r.ch }); return; }
+    var vol = r.vol, pg = Math.max(0, Math.min(vol.pages - 1, p2i(vol, r.page)));
+    var from = stack[stack.length - 1];
+    isDown(b, vol).then(function (ok) {
+      if (stack[stack.length - 1] !== from) return; // غيّر المستخدم الصفحة أثناء الفحص
+      if (ok) go({ type: "vol", id: b.id, vol: vol.id, jump: pg });
+      else go({ type: "book", id: b.id, want: { vol: vol.id, i: pg, page: r.page, title: r.title } });
+    });
+  }
+
+  function askCard(x) {
+    var r = x.r, b = el("button", "askc" + (x.s >= 100 ? " top" : ""));
+    var tag = r.type === "hadith" ? "حديث" : r.type === "dua" ? "دعاء وزيارة" : r.kind === "bname" ? "كتاب" : "";
+    var badge = x.where === "text" ? "داخل النص" : x.where === "author" ? "اسم المؤلف" : r.kind === "toc" ? "عنوان فهرس" : "في العنوان";
+    var head = el("span", "askc-h");
+    head.appendChild(el("span", "askb" + (x.where === "text" ? " in" : ""), badge));
+    if (tag) head.appendChild(el("span", "askt", tag));
+    b.appendChild(head);
+    b.appendChild(el("span", "askc-t", r.title));
+    var meta = "";
+    if (r.kind === "toc") meta = r.book.title + (r.book.volumes.length > 1 ? " · " + r.vol.title : "") + " · صفحة " + r.page;
+    else if (r.kind === "chap") meta = r.book.title;
+    else if (r.kind === "bname") meta = r.book.author || "";
+    if (meta) b.appendChild(el("span", "askc-m", meta));
+    b.onclick = function () { askRemember(askCur.q); askOpen(x); };
+    return b;
+  }
+
+  var askCur = null;
+  function renderAsk(v) {
+    titleEl.textContent = "اسأل مكتبتي";
+    if (!v.st) v.st = { q: "", type: "all", exact: false, syn: true, book: "", author: "", cat: "", sense: "", limit: 30 };
+    var st = v.st; askCur = st;
+    var idx = askIndex();
+    var hero = el("div", "askhero");
+    hero.appendChild(el("div", "askorn", "✦ ❖ ✦"));
+    hero.appendChild(el("div", "asks", "من تراث أهل البيت (عليهم السلام)"));
+    hero.appendChild(el("div", "asks2", "الكتب والأحاديث والأدعية والزيارات بمكان واحد"));
+    viewEl.appendChild(hero);
+    var bar = el("div", "askbar");
+    var input = el("input", "search askin");
+    input.type = "search"; input.value = st.q; input.maxLength = 80;
+    input.placeholder = "اكتب موضوعاً: الصبر، التوبة، الوالدين...";
+    input.setAttribute("enterkeyhint", "search");
+    var fb = el("button", "chip askf", "⚙ تصفية");
+    bar.appendChild(input); bar.appendChild(fb);
+    viewEl.appendChild(bar);
+    var box = el("div", "askbox");
+    viewEl.appendChild(box);
+    var timer = null;
+
+    function setQ(q) { st.q = q; st.sense = ""; st.limit = 30; input.value = q; draw(); window.scrollTo(0, 0); }
+    function chip(label, on, fn) { var c = el("button", "chip" + (on ? " on" : ""), label); c.onclick = fn; return c; }
+    function row(chips) { var w = el("div", "askrow"); chips.forEach(function (c) { w.appendChild(c); }); return w; }
+    function filtered() { return st.exact || !st.syn || st.book || st.author || st.cat; }
+    function filterNote() {
+      var p = [];
+      if (st.exact) p.push("العبارة كاملة");
+      if (!st.syn) p.push("بدون الكلمات القريبة");
+      if (st.book) { var b = findBook(st.book); if (b) p.push(b.title); }
+      if (st.author) p.push(st.author);
+      if (st.cat) p.push(st.cat);
+      return p.join(" · ");
+    }
+    function clearFilters() { st.exact = false; st.syn = true; st.book = ""; st.author = ""; st.cat = ""; st.limit = 30; }
+
+    function home() {
+      var g = el("div", "askstats");
+      [[idx.books, "كتاباً"], [idx.hadith, "حديثاً"], [idx.dua, "دعاءً وزيارة"], [idx.toc, "عنوان فهرس"]].forEach(function (p) {
+        var c = el("div", "asks-c"); c.appendChild(el("b", null, String(p[0]))); c.appendChild(el("span", null, p[1])); g.appendChild(c);
+      });
+      box.appendChild(g);
+      var h = askHist();
+      if (h.length) {
+        box.appendChild(el("div", "sec", "آخر ما بحثت عنه"));
+        var cl = chip("مسح", false, function () { elJS("askHist", []); draw(); });
+        cl.className += " askclr";
+        box.appendChild(row(h.map(function (q) { return chip(q, false, function () { setQ(q); }); }).concat([cl])));
+      }
+      box.appendChild(el("div", "sec", "جرّب"));
+      box.appendChild(row(["الصبر", "التوبة", "الوالدين", "الرزق", "الغيبة", "صلة الرحم"].map(function (q) { return chip(q, false, function () { setQ(q); }); })));
+      var rest = idx.books - idx.withToc;
+      var note = idx.books + " كتاباً بالتطبيق: " + idx.withToc + " منها بيها فهرس ينبحث بعناوينه" +
+        (rest ? "، و" + (rest === 1 && idx.withText === 1 ? "كتاب واحد بلا فهرس صفحات وينبحث بنصّه" : rest + " بلا فهرس صفحات") : "") + ".";
+      var hn = el("div", "askhon");
+      hn.appendChild(el("p", null, note));
+      hn.appendChild(el("p", null, "البحث بالكتب المصوّرة في عناوين الفهارس فقط، مو بكل كلمة داخل الصفحات. وبالأدعية والزيارات والأحاديث داخل النص."));
+      hn.appendChild(el("p", null, "ما يؤلّف جواباً ولا يفتي، ويفتحلك المصدر نفسه. ووجود الرواية بالكتاب لا يعني صحتها."));
+      box.appendChild(hn);
+    }
+
+    function draw() {
+      box.textContent = "";
+      fb.className = "chip askf" + (filtered() ? " on" : "");
+      if (!st.q.trim()) { home(); return; }
+      var res = askSearch(st);
+      if (!res.words.length) { box.appendChild(el("div", "empty", "اكتب حرفين على الأقل")); return; }
+      box.appendChild(row([["all", "الكل"], ["book", "الكتب"], ["hadith", "الأحاديث"], ["dua", "الأدعية والزيارات"]].map(function (t) {
+        return chip(t[1], st.type === t[0], function () { st.type = t[0]; st.limit = 30; if (t[0] !== "all" && t[0] !== "book") { st.book = ""; st.author = ""; st.cat = ""; } draw(); });
+      })));
+      if (filtered()) {
+        var fn = el("div", "askfn");
+        fn.appendChild(el("span", null, "تصفية: " + filterNote()));
+        fn.appendChild(chip("إلغاء", false, function () { clearFilters(); draw(); }));
+        box.appendChild(fn);
+      }
+      if (res.sense) {
+        box.appendChild(el("div", "sec", "شنو تقصد بالغيبة؟"));
+        box.appendChild(row([["", "كل المعاني"], ["ppl", "غيبة الناس"], ["imam", "غيبة الإمام"]].map(function (s) {
+          return chip(s[1], st.sense === s[0], function () { st.sense = s[0]; st.limit = 30; draw(); });
+        })));
+        box.appendChild(el("p", "note asknote", "الفرز تقريبي حسب كلمات العنوان، وبعض العناوين تطلع بس تحت «كل المعاني»."));
+      }
+      if (!res.list.length) {
+        box.appendChild(el("div", "empty", "ما لقينا نتيجة بعناوين الفهارس ولا بنصوص الأدعية والأحاديث" + (filtered() || st.type !== "all" || st.sense ? " ضمن هاي التصفية" : "") + ". هذا ما يعني أن الموضوع غير مذكور داخل صفحات الكتب."));
+        var sg = askSuggest(st.q), probe = {}, k;
+        for (k in st) probe[k] = st[k];
+        probe.q = sg;
+        if (sg && askSearch(probe).list.length) box.appendChild(row([chip("هل تقصد: " + sg + "؟", false, function () { setQ(sg); })]));
+        return;
+      }
+      var said = res.words.join(" "), typed = askTok(st.q).join(" ");
+      box.appendChild(el("div", "askcount", "النتائج: " + res.list.length + (said !== typed ? " — بحثت عن: " + said : "")));
+      var list = el("div", "list");
+      res.list.slice(0, st.limit).forEach(function (x) { list.appendChild(askCard(x)); });
+      box.appendChild(list);
+      if (res.list.length > st.limit) {
+        var more = el("button", "chip askmore", "عرض المزيد (" + (res.list.length - st.limit) + ")");
+        more.onclick = function () { st.limit += 30; var y = window.pageYOffset; draw(); window.scrollTo(0, y); };
+        box.appendChild(more);
+      }
+    }
+
+    function filterSheet() {
+      closeSheet();
+      sheetEl = el("div", "sheet");
+      sheetEl.onclick = function (e) { if (e.target === sheetEl) closeSheet(); };
+      var panel = el("div", "panel");
+      var head = el("div", "ph");
+      head.appendChild(el("strong", null, "تصفية النتائج"));
+      var x = el("button", "chip", "إغلاق"); x.onclick = closeSheet; head.appendChild(x);
+      panel.appendChild(head);
+      var body = el("div", "pl askfs");
+      function check(label, val) {
+        var l = el("label", "askck"), c = el("input"); c.type = "checkbox"; c.checked = val;
+        l.appendChild(c); l.appendChild(el("span", null, label)); body.appendChild(l); return c;
+      }
+      var ex = check("العبارة كاملة (بحث دقيق)", st.exact), sy = check("يشمل الكلمات القريبة", st.syn);
+      function pick(label, values, cur) {
+        body.appendChild(el("div", "sec", label));
+        var s = el("select", "search asksel");
+        var o0 = el("option", null, "الكل"); o0.value = ""; s.appendChild(o0);
+        values.forEach(function (p) { var o = el("option", null, p[1]); o.value = p[0]; s.appendChild(o); });
+        s.value = cur; body.appendChild(s); return s;
+      }
+      function uniq(f) {
+        var seen = {}, a = [];
+        BOOKS.forEach(function (b) { var k = f(b); if (k && !seen["$" + k]) { seen["$" + k] = 1; a.push([k, k]); } });
+        return a.sort(function (p, q) { return p[1].localeCompare(q[1], "ar"); });
+      }
+      var bs = pick("حسب الكتاب", BOOKS.map(function (b) { return [b.id, b.title]; }).sort(function (p, q) { return p[1].localeCompare(q[1], "ar"); }), st.book);
+      var as = pick("حسب المؤلف", uniq(function (b) { return b.author; }), st.author);
+      var cs = pick("حسب القسم", uniq(askCatName), st.cat);
+      var ok = el("button", "askgo", "اعرض النتائج");
+      ok.onclick = function () {
+        st.exact = ex.checked; st.syn = sy.checked; st.book = bs.value; st.author = as.value; st.cat = cs.value; st.limit = 30;
+        if ((st.book || st.author || st.cat) && (st.type === "hadith" || st.type === "dua")) st.type = "all";
+        closeSheet(); draw(); window.scrollTo(0, 0);
+      };
+      body.appendChild(ok);
+      panel.appendChild(body);
+      sheetEl.appendChild(panel);
+      document.body.appendChild(sheetEl);
+    }
+
+    fb.onclick = filterSheet;
+    input.addEventListener("input", function () {
+      st.q = input.value; st.sense = ""; st.limit = 30;
+      clearTimeout(timer);
+      timer = setTimeout(function () { if (stack[stack.length - 1] === v) draw(); }, 220);
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      clearTimeout(timer); st.q = input.value; askRemember(st.q); draw(); input.blur();
+    });
+    draw();
+    if (v.y) { var yy = v.y; setTimeout(function () { if (stack[stack.length - 1] === v) window.scrollTo(0, yy); }, 0); }
+  }
+
   /* ---------------- التنقل ---------------- */
   var stack = [{ type: "home" }];
   var query = "";
 
   function go(v) {
-    if (isReader(stack[stack.length - 1])) savePos();
+    var prevV = stack[stack.length - 1];
+    if (isReader(prevV)) savePos();
+    if (prevV.type === "ask") prevV.y = window.pageYOffset;
     stack.push(v); render(); window.scrollTo(0, 0);
   }
   function isReader(v) { return v.type === "book" || v.type === "vol"; }
@@ -449,6 +823,7 @@
     else if (v.type === "item") renderItem(v);
     else if (v.type === "settings") renderSettings();
     else if (v.type === "lib") renderLib();
+    else if (v.type === "ask") renderAsk(v);
     else if (v.type === "nahj") renderNahj(v);
     else if (v.type === "life") renderLife(v);
     else if (v.type === "lifech") renderLifeCh(v);
@@ -497,7 +872,7 @@
     render(); window.scrollTo(0, 0);
   }
   function updateTabs() {
-    var v = stack[stack.length - 1], show = ["home", "lib", "elib", "elibDl", "elibFav", "elibQ", "elibLists", "elibQuotes", "elibStats", "elibNotes", "homeCfg", "ibadat", "rjourney", "prayer", "listen", "favs", "cal", "tasbih", "hifz", "mine", "lat"].indexOf(v.type) >= 0;
+    var v = stack[stack.length - 1], show = ["home", "lib", "elib", "elibDl", "elibFav", "elibQ", "elibLists", "elibQuotes", "elibStats", "elibNotes", "homeCfg", "ibadat", "rjourney", "prayer", "listen", "favs", "cal", "tasbih", "hifz", "mine", "lat", "ask"].indexOf(v.type) >= 0;
     if (!tabsEl) {
       tabsEl = el("nav"); tabsEl.id = "tabs";
       var pill = el("div", "tpill");
@@ -1518,6 +1893,16 @@
       var li = getLastItem();
       var cfg = homeCfg(), SEC = {};
       box.className = "hmode-" + cfg.mode;
+      SEC.ask = function () {
+        var a = el("button", "askhome");
+        a.appendChild(el("span", "ah-arch"));
+        a.appendChild(el("span", "ah-orn", "✦ ❖ ✦"));
+        a.appendChild(el("span", "ah-t", "اسأل مكتبتي"));
+        a.appendChild(el("span", "ah-s", "فتّش في تراث أهل البيت (عليهم السلام)"));
+        a.appendChild(el("span", "ah-f", "🔍 الكتب · الأحاديث · الأدعية والزيارات"));
+        a.onclick = function () { go({ type: "ask" }); };
+        box.appendChild(a);
+      };
       SEC.resume = function () {
       var rcards = [];
       if (last) {
@@ -4242,9 +4627,10 @@
   }
 
   // ----- تخصيص الرئيسية -----
-  var HSEC = [["resume", "📖 تابع القراءة"], ["prayer", "🕋 مواقيت الصلاة"], ["ibadat", "🕌 عباداتي اليوم"], ["daily", "✨ من أدعيتنا اليوم"], ["hadith", "🌿 حديث اليوم"], ["mine", "✍️ أذكاري"], ["stats", "📊 إنجازك اليوم"], ["quotes", "💬 آخر اقتباساتي"], ["notes", "📝 آخر ملاحظاتي"], ["dls", "📥 كتبي المنزّلة"], ["cats", "📂 الأقسام"], ["tools", "🧰 الأدوات"]];
+  var HSEC = [["ask", "🕌 اسأل مكتبتي"], ["resume", "📖 تابع القراءة"], ["prayer", "🕋 مواقيت الصلاة"], ["ibadat", "🕌 عباداتي اليوم"], ["daily", "✨ من أدعيتنا اليوم"], ["hadith", "🌿 حديث اليوم"], ["mine", "✍️ أذكاري"], ["stats", "📊 إنجازك اليوم"], ["quotes", "💬 آخر اقتباساتي"], ["notes", "📝 آخر ملاحظاتي"], ["dls", "📥 كتبي المنزّلة"], ["cats", "📂 الأقسام"], ["tools", "🧰 الأدوات"]];
   function homeCfg() {
     var c = elJ("homeCfg", null) || {}, ord = (c.order || []).filter(function (k) { return HSEC.some(function (s) { return s[0] === k; }); });
+    if (ord.indexOf("ask") < 0) ord.unshift("ask"); // قسم جديد: يظهر أولاً حتى لمن رتّب رئيسيته
     HSEC.forEach(function (s) { if (ord.indexOf(s[0]) < 0) ord.push(s[0]); });
     return { order: ord, hide: c.hide || {}, mode: c.mode || "cards", catOrd: c.catOrd || [], toolOrd: c.toolOrd || [] };
   }
@@ -4836,7 +5222,7 @@
   function renderBook(v) {
     var book = findBook(v.id);
     if (!book) { stack.pop(); render(); return; }
-    if (book.kind === "scan") { curBook = null; renderVolumes(book); return; }
+    if (book.kind === "scan") { curBook = null; renderVolumes(book, v); return; }
     curBook = book;
     titleEl.textContent = book.title;
 
@@ -5016,12 +5402,14 @@
     });
   }
 
+  function bookNotice(b) {
+    if (!b || !b.notice) return;
+    var nk = "nt_" + b.id;
+    try { if (!sessionStorage.getItem(nk)) { sessionStorage.setItem(nk, "1"); alert("⚠ تنبيه قبل القراءة\n\n" + b.notice.join("\n\n")); } } catch (e) {}
+  }
   function openBook(id) {
     var b = findBook(id), p = getPos(id);
-    if (b && b.notice) {
-      var nk = "nt_" + b.id;
-      try { if (!sessionStorage.getItem(nk)) { sessionStorage.setItem(nk, "1"); alert("⚠ تنبيه قبل القراءة\n\n" + b.notice.join("\n\n")); } } catch (e) {}
-    }
+    bookNotice(b);
     if (b && b.kind === "scan" && p && p.vol) {
       var v = b.volumes.filter(function (x) { return x.id === p.vol; })[0];
       if (v) {
@@ -5070,9 +5458,16 @@
     })();
   }
 
-  function renderVolumes(book) {
+  function renderVolumes(book, view) {
     titleEl.textContent = book.title;
     var box = el("div");
+    var want = view && view.want;
+    if (want) {
+      var wb = el("div", "askwant");
+      wb.appendChild(el("div", "askwant-t", "📍 " + want.title));
+      wb.appendChild(el("div", null, "صفحة " + want.page + " — حمّل الجزء المؤشَّر وتنفتحلك الصفحة نفسها."));
+      box.appendChild(wb);
+    }
     var bc = el("img", "bigcov"); bc.alt = "";
     bc.onerror = function () { bc.remove(); };
     coverSrc(bc, book.id);
@@ -5088,7 +5483,8 @@
     var list = el("div", "list");
     var saved = getPos(book.id);
     book.volumes.forEach(function (v) {
-      var btn = el("button", "row book");
+      var mine = !!(want && want.vol === v.id);
+      var btn = el("button", "row book" + (mine ? " askvol" : ""));
       var bx = el("span", "bk");
       bx.appendChild(el("span", "bt", v.title));
       bx.appendChild(el("span", "ba", v.pages + " صفحة · " + fmtMB(v.mb)));
@@ -5113,10 +5509,11 @@
       };
       btn.onclick = function () {
         if (dlBusy[book.id + v.id]) return;
-        if (state) { go({ type: "vol", id: book.id, vol: v.id }); return; }
+        var at = function () { var o = { type: "vol", id: book.id, vol: v.id }; if (mine) { o.jump = want.i; view.want = null; } return o; };
+        if (state) { go(at()); return; }
         dlBusy[book.id + v.id] = true; bar.hidden = false; st.textContent = "جاري التحميل 0%";
         downloadVol(book, v, function (f) { fill.style.width = Math.round(f * 100) + "%"; st.textContent = "جاري التحميل " + Math.round(f * 100) + "%"; })
-          .then(function () { state = true; toast("تم التحميل"); })
+          .then(function () { state = true; toast("تم التحميل"); if (mine && view.want && stack[stack.length - 1] === view) setTimeout(function () { if (stack[stack.length - 1] === view) go(at()); }, 0); })
           .catch(function (e) { toast(e && (e.name === "QuotaExceededError" || /quota/i.test(String(e && e.message || e))) ? "المساحة ممتلئة — احذف كتباً منزّلة ثم أعد المحاولة" : "فشل التحميل — تأكد من الإنترنت وحاول مرة ثانية"); })
           .then(function () { delete dlBusy[book.id + v.id]; bar.hidden = true; paint(); });
       };
