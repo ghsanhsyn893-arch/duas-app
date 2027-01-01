@@ -1081,3 +1081,15 @@ button{touch-action:manipulation}
 .askpg .chip{font-size:14px;padding:6px 12px}
 .askbook .askweak{color:#a86a12}
 .askmorep{display:block;margin-top:8px}
+
+/* ===== أهداف لمس مريحة لكل الأجهزة ===== */
+.ibhd{min-height:40px;padding:8px 0;margin-bottom:2px}
+.bm{min-width:44px;min-height:44px;padding:8px;font-size:24px;display:inline-flex;align-items:center;justify-content:center}
+.switch{min-height:32px}
+.askc .askb{font-size:12px}
+.askc .askt,.askc .askc-m{font-size:13px}
+@media (pointer:coarse){
+  .chip{min-height:38px}
+  .icon{min-width:44px;min-height:44px}
+}
+input[type=range]{min-height:32px;accent-color:var(--brand-2)}
