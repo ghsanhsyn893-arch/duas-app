@@ -140,7 +140,8 @@
     away: { on: true },                    // تذكير عند الغياب
     sabah: { on: false, time: "06:00" },   // دعاء الصباح يومياً
     kumil: { on: false, time: "20:00" },   // دعاء كميل ليلة الجمعة (الخميس)
-    nudba: { on: false, time: "06:00" }    // دعاء الندبة صباح الجمعة
+    nudba: { on: false, time: "06:00" },   // دعاء الندبة صباح الجمعة
+    cond: { on: true }                     // بطاقة التعزية بذكرى وفاة/شهادة المعصومين
   };
 
   function loadCfg() {
@@ -366,7 +367,7 @@
 
   /* ---------------- النسخ الاحتياطي ---------------- */
   // يُنسخ تقدّمك وإعداداتك فقط (لا مفاتيح ولا كلمات سر ولا ذاكرة مؤقتة)
-  var BK_OK = /^(cfg|favs|hifz|tasbih|tsvib|hijriAdj|pins|lastrec|scanzoom|reads|lastItem|mine|tscustom|splitMode|splitLast|elFav|elProg|elBm|elFlag|elHist|elRead|elQuotes|elStat|elGoal|elLst|ibList|ibLog|rjS|prCity|elHl|elHlC|elHlT|elNotes|elGrp|elLog|elTm|homeCfg|nahjFav|elMode|elGlass|pos:.+|bm:.+)$/;
+  var BK_OK = /^(cfg|favs|hifz|tasbih|tsvib|hijriAdj|hijriAdjBase|pins|lastrec|scanzoom|reads|lastItem|mine|tscustom|splitMode|splitLast|elFav|elProg|elBm|elFlag|elHist|elRead|elQuotes|elStat|elGoal|elLst|ibList|ibLog|rjS|prCity|elHl|elHlC|elHlT|elNotes|elGrp|elLog|elTm|homeCfg|nahjFav|elMode|elGlass|pos:.+|bm:.+)$/;
   function backupText() {
     var d = {};
     try {
@@ -1728,29 +1729,37 @@
     out.sort(function (a, b) { return a.t - b.t; });
     return out;
   }
-  function hijriFromStarts(date) {
-    if (!MS || !MS.length) return null;
-    var t = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime(), best = null;
-    MS.forEach(function (s) { if (s.t <= t) best = s; });
-    if (!best) return null;
-    var diff = Math.round((t - best.t) / 86400000);
-    if (diff <= 29) return { year: best.y, month: best.m, day: diff + 1 };
-    if (diff <= 59) {
-      var m = best.m + 1, y = best.y; if (m > 12) { m = 1; y++; }
-      return { year: y, month: m, day: diff - 29 };
-    }
-    return null;
-  }
-  function hAdj() { try { return parseInt(localStorage.getItem("hijriAdj") || "0", 10) || 0; } catch (e) { return 0; } }
-  function hSet(n) { try { localStorage.setItem("hijriAdj", String(n)); } catch (e) {} }
-  function hijriOf(date) {
-    var fs = hijriFromStarts(new Date(date.getFullYear(), date.getMonth(), date.getDate() + hAdj())); if (fs) return fs;
+  /* اليوم الهجري الفلكي (أم القرى) كما يحسبه الجهاز */
+  function umq(date) {
     if (!hfmt) { try { hfmt = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { day: "numeric", month: "numeric", year: "numeric" }); } catch (e) { hfmt = null; } }
     if (!hfmt) return null;
-    var d = new Date(date.getFullYear(), date.getMonth(), date.getDate() + hAdj(), 12), o = {};
+    var d = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12), o = {};
     hfmt.formatToParts(d).forEach(function (p) { if (p.type === "day" || p.type === "month" || p.type === "year") o[p.type] = parseInt(p.value, 10); });
     return o;
   }
+  /* آخر شهر أُعلنت بدايته (month_starts) قبل هذا التاريخ أو فيه */
+  function officialAt(date) {
+    if (!MS || !MS.length) return null;
+    var t = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime(), best = null;
+    MS.forEach(function (s) { if (s.t <= t) best = s; });
+    return best;
+  }
+  /* كم يوماً يختلف الحساب الفلكي عن البداية المعلنة؛ يبقى الفرق معتمداً إلى أن تُضاف بداية أحدث */
+  function officialShift(s) {
+    if (!s) return 0;
+    for (var k = -3; k <= 3; k++) { var h = umq(addDays(new Date(s.t), k)); if (h && h.year === s.y && h.month === s.m && h.day === 1) return k; }
+    return 0;
+  }
+  /* ضبط المستخدم (−1/+1) مربوط بالبداية المعلنة وقت ضبطه، حتى لا يُحسب التصحيح مرتين */
+  function adjBase(date) { var s = officialAt(date); return s ? s.y + "-" + s.m : ""; }
+  function hAdj(date) {
+    try {
+      if ((localStorage.getItem("hijriAdjBase") || "") !== adjBase(date || new Date())) return 0;
+      return parseInt(localStorage.getItem("hijriAdj") || "0", 10) || 0;
+    } catch (e) { return 0; }
+  }
+  function hSet(n) { try { localStorage.setItem("hijriAdj", String(n)); localStorage.setItem("hijriAdjBase", adjBase(new Date())); } catch (e) {} }
+  function hijriOf(date) { return umq(addDays(date, officialShift(officialAt(date)) + hAdj(date))); }
   function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
   function occOn(m, d) { return OCC.filter(function (o) { return o.m === m && o.d === d; }); }
   function firstOfMonth(today, h) { return addDays(today, -(h.day - 1)); }
@@ -1789,6 +1798,8 @@
     pl.onclick = function () { hSet(hAdj() + 1); render(); };
     adjRow.appendChild(mi); adjRow.appendChild(val); adjRow.appendChild(pl);
     viewEl.appendChild(adjRow);
+    var off = officialAt(today);
+    if (off) viewEl.appendChild(el("div", "ainote", "التاريخ معدّل حسب إعلان " + (DATA.month_starts_src || "مكتب المرجعية") + " لبداية " + HM[off.m - 1] + " " + off.y + "هـ."));
 
     var gridBox = el("div", "cal-box"), detail = el("div", "cal-detail");
     viewEl.appendChild(gridBox); viewEl.appendChild(detail);
@@ -2010,12 +2021,50 @@
     var wrap = el("div", "reader-tools"); wrap.appendChild(sv); viewEl.appendChild(wrap);
   }
 
+  /* ---------- بطاقة التعزية (من مناسبات التقويم التي فيها الحقل c) ---------- */
+  function condClosed() { try { return String(localStorage.getItem("condX") || "").split("\n"); } catch (e) { return []; } }
+  function condNow() {
+    try {
+      var now = new Date(), cands = [{ dt: now, night: false }], closed = condClosed();
+      if (now.getHours() >= 17) cands.push({ dt: addDays(now, 1), night: true });
+      for (var i = 0; i < cands.length; i++) {
+        var h = hijriOf(cands[i].dt); if (!h) continue;
+        var hit = occOn(h.month, h.day);
+        if (h.day === 29) { var nx = hijriOf(addDays(cands[i].dt, 1)); if (nx && nx.day === 1) hit = hit.concat(occOn(h.month, 30)); }  // شهر ناقص: مناسبة يوم 30 تُذكر في آخر يوم
+        if (h.month === 2 && h.day === 30) hit = hit.concat(occOn(2, 29));   // شهادة الإمام الرضا (ع) «آخر صفر»
+        hit = hit.filter(function (o) { return o.c; });
+        if (!hit.length) continue;
+        var o = hit[0], dt = cands[i].dt, key = dt.getFullYear() + "-" + (dt.getMonth() + 1) + "-" + dt.getDate() + "|" + o.c;
+        if (closed.indexOf(key) < 0) return { o: o, night: cands[i].night, key: key, h: h };
+      }
+    } catch (e) {}
+    return null;
+  }
+  function condCard() {
+    if (!cfg.cond || !cfg.cond.on) return null;
+    var c = condNow(); if (!c) return null;
+    var box = el("div", "condcard");
+    var x = el("button", "condx", "✕"); x.setAttribute("aria-label", "إغلاق");
+    x.onclick = function () {
+      try { localStorage.setItem("condX", condClosed().concat(c.key).slice(-6).join("\n")); } catch (e) {}
+      if (box.parentNode) box.parentNode.removeChild(box);
+    };
+    box.appendChild(x);
+    box.appendChild(el("div", "condh", "تعزية"));
+    box.appendChild(el("div", "condt", "أعظم الله أجورنا وأجوركم بمصابنا ب" + c.o.c));
+    var sub = (c.night ? "ليلة " : "ذكرى ") + (/رسول الله/.test(c.o.c) ? "وفاة " : "شهادة ") + c.o.c + " — " + c.h.day + " " + HM[c.h.month - 1];
+    if (c.o.r || /على رواية/.test(c.o.t)) sub += " (على رواية)";
+    box.appendChild(el("div", "conds", sub));
+    return box;
+  }
+
   function renderHome() {
     titleEl.textContent = "أدعية وزيارات";
     var hh = new Date().getHours();
     var gr = hh < 5 ? "ليلة مباركة" : hh < 12 ? "صباح الخير" : hh < 17 ? "نهارك سعيد" : hh < 20 ? "مساء الخير" : "ليلة مباركة";
     viewEl.appendChild(el("div", "bigh", gr));
     viewEl.appendChild(el("div", "bigs", "تقبّل الله أعمالكم"));
+    var cc = condCard(); if (cc) viewEl.appendChild(cc);
     var search = el("input", "search");
     search.type = "search";
     search.placeholder = "ابحث: كميل، عاشوراء، الثقلين...";
@@ -6185,6 +6234,8 @@
       gr.oninput = function () { cfg.glass = +gr.value; applyTheme(); saveCfg(); };
       look.appendChild(row("شفافية الزجاج", "يسار: شفاف أكثر — يمين: معتم أكثر", gr));
     }
+    look.appendChild(row("تعزية المناسبات", "بطاقة بذكرى وفاة أو شهادة المعصومين (ع)، تُغلق بـ ✕",
+      sw(!!cfg.cond.on, function (v) { cfg.cond.on = v; saveCfg(); render(); })));
     look.appendChild(row("صورة الخلفية", "القبة والمنارتان خلف التطبيق",
       sw(!!cfg.bg, function (v) { cfg.bg = v; applyTheme(); saveCfg(); render(); })));
     if (cfg.bg) {
