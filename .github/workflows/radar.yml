@@ -1,0 +1,45 @@
+name: Radar
+
+on:
+  schedule:
+    - cron: "17 3 * * *"   # كل يوم حوالي 6:17 صباحاً بتوقيت بغداد
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths: [ ".github/radar.sh", ".github/workflows/radar.yml" ]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "20"
+      - run: bash .github/radar.sh
+
+  alert:
+    needs: check
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: فتح تنبيه (يصل صاحب المستودع)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="تنبيه الرادار"
+          open=$(gh issue list --state open --search "$title in:title" --json number --jq length)
+          if [ "$open" = "0" ]; then
+            gh issue create --title "$title" --body "@${OWNER} الرادار لقى شيئاً يحتاج نظرة: ${RUN_URL}"
+          fi
